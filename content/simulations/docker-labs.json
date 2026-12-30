@@ -1,0 +1,215 @@
+[
+  {
+    "slug": "docker-exit",
+    "title": "Diagnose the exited container",
+    "stages": [
+      {
+        "objective": "Find the stopped container.",
+        "actions": [
+          {
+            "command": "docker ps -a",
+            "output": "CONTAINER ID   IMAGE         STATUS\nabc123         my-node-app   Exited (127)",
+            "advance": true
+          },
+          {
+            "command": "docker stats",
+            "output": "Running-container stats cannot show the stopped container's startup error.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Read its startup error.",
+        "actions": [
+          {
+            "command": "docker logs abc123",
+            "output": "/bin/sh: node: not found",
+            "advance": true
+          },
+          {
+            "command": "docker logs my-node-app",
+            "output": "my-node-app is the image name. Use the container ID from ps.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Inspect its startup command.",
+        "actions": [
+          {
+            "command": "docker inspect abc123",
+            "output": "Config.Cmd: [\"sh\", \"-c\", \"node app.js\"]\nState.ExitCode: 127",
+            "advance": true
+          },
+          {
+            "command": "docker run my-node-app",
+            "output": "Starting the same image again leaves the missing runtime unchanged.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Build the corrected Node image.",
+        "actions": [
+          {
+            "command": "docker build -t my-node-app .",
+            "output": "Build complete. Image now contains Node and app.js.",
+            "advance": true
+          },
+          {
+            "command": "docker restart abc123",
+            "output": "Restarting the old container keeps its original image.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify a fresh container.",
+        "actions": [
+          {
+            "command": "docker run -d -p 3000:3000 my-node-app",
+            "output": "Container def456 started.\nSimulated health check: HTTP 200",
+            "advance": true
+          },
+          {
+            "command": "docker logs abc123",
+            "output": "Those are the old container's logs. Start a container from the rebuilt image.",
+            "advance": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "docker-compose",
+    "title": "Connect the app and database",
+    "stages": [
+      {
+        "objective": "Inspect the app connection target.",
+        "actions": [
+          {
+            "command": "docker compose logs node-app",
+            "output": "Connection refused: localhost:3306",
+            "advance": true
+          },
+          {
+            "command": "docker compose ps",
+            "output": "Both services can be running while the app uses the wrong hostname.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Set the service hostname in the simulated Compose configuration.",
+        "actions": [
+          {
+            "command": "set DB_HOST=mysql-db",
+            "output": "Node app configuration updated to mysql-db.",
+            "advance": true
+          },
+          {
+            "command": "set DB_HOST=localhost",
+            "output": "localhost refers to the Node container itself.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Start the updated services.",
+        "actions": [
+          {
+            "command": "docker compose up -d",
+            "output": "Services started. MySQL is initializing; app retries.",
+            "advance": true
+          },
+          {
+            "command": "docker compose logs node-app",
+            "output": "Logs still show the old configuration until the updated service starts.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify the connection after MySQL is ready.",
+        "actions": [
+          {
+            "command": "docker compose logs node-app",
+            "output": "Connected to mysql-db:3306\nApplication health: HTTP 200",
+            "advance": true
+          },
+          {
+            "command": "verify immediately",
+            "output": "Wait for database readiness and check the application logs.",
+            "advance": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "docker-build-cache",
+    "title": "Compare Docker build layers",
+    "stages": [
+      {
+        "objective": "Identify the slow build stage.",
+        "actions": [
+          {
+            "command": "docker build --progress=plain .",
+            "output": "COPY . .       12s\npip install    360s (cache miss)\nBuild total    480s",
+            "advance": true
+          },
+          {
+            "command": "docker ps",
+            "output": "Container status does not show image build layer timings.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Reorder the simulated Dockerfile.",
+        "actions": [
+          {
+            "command": "copy requirements first",
+            "output": "COPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .",
+            "advance": true
+          },
+          {
+            "command": "copy all files first",
+            "output": "Changing source files invalidates the dependency layer again.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Build after a source-only change.",
+        "actions": [
+          {
+            "command": "docker build --progress=plain .",
+            "output": "Dependency layer: CACHED\nBuild total: 120s",
+            "advance": true
+          },
+          {
+            "command": "clear all cache",
+            "output": "Clearing the cache removes the opportunity to reuse the dependency layer.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify a dependency change rebuilds correctly.",
+        "actions": [
+          {
+            "command": "change requirements and build",
+            "output": "Dependency layer: cache miss\nTests: passed",
+            "advance": true
+          },
+          {
+            "command": "reuse old dependencies",
+            "output": "Changed requirements must produce a new dependency layer.",
+            "advance": false
+          }
+        ]
+      }
+    ]
+  }
+]

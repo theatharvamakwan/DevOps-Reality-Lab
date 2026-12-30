@@ -1,0 +1,1357 @@
+[
+  {
+    "slug": "mission-002",
+    "id": "MISSION-002",
+    "title": "Ship the Wishlist Feature",
+    "tool": "GitHub Actions",
+    "category": "Feature delivery",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "Shopping Co. has added a wishlist button. Review the delivery workflow, promote the tested candidate and verify the feature in production.",
+    "outcome": "Distinguish a successful build from a verified feature release.",
+    "productionNotes": [
+      "Promote the same artifact that passed preview checks. A new build can differ from the tested candidate.",
+      "Verify the user-visible behavior after release and record the release ID."
+    ],
+    "stages": [
+      {
+        "objective": "Inspect the workflow and validate the preview feature.",
+        "hint": "Look for a check that has not run.",
+        "views": [
+          {
+            "command": "workflow show 42",
+            "output": "Run #42\nBuild: passed\nUnit tests: passed\nPreview: ready\nWishlist acceptance: pending"
+          }
+        ],
+        "actions": [
+          {
+            "command": "preview verify wishlist",
+            "output": "Preview check passed: add, remove and refresh persistence all passed.",
+            "advance": true
+          },
+          {
+            "command": "release promote latest",
+            "output": "Promotion paused. Run the missing preview check first.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Promote the tested candidate.",
+        "hint": "Use the release number shown in the acceptance result.",
+        "views": [
+          {
+            "command": "preview result 42",
+            "output": "Candidate: #42\nAdd: passed\nRemove: passed\nRefresh persistence: passed"
+          }
+        ],
+        "actions": [
+          {
+            "command": "release promote 42",
+            "output": "Candidate #42 promoted. Production deployment complete.",
+            "advance": true
+          },
+          {
+            "command": "release promote latest",
+            "output": "The latest candidate is not pinned to the tested artifact.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify the production feature.",
+        "hint": "Deployment success alone does not test the feature.",
+        "views": [
+          {
+            "command": "production status",
+            "output": "Release: #42\nDeployment: complete\nAPI health: healthy\nWishlist smoke check: pending"
+          }
+        ],
+        "actions": [
+          {
+            "command": "smoke test wishlist",
+            "output": "Production wishlist check passed. Release ticket complete.",
+            "advance": true
+          },
+          {
+            "command": "ticket close",
+            "output": "Ticket remains open until the production feature check passes.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Review workflow #42 and identify the pending acceptance check.",
+      "Run the wishlist preview check and promote candidate #42 after it passes.",
+      "Verify the production wishlist behavior and record the release ID."
+    ]
+  },
+  {
+    "slug": "mission-003",
+    "id": "MISSION-003",
+    "title": "Roll Back a Slow Release",
+    "tool": "Kubernetes",
+    "category": "Release recovery",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "Shopping API latency increased after a rollout. Inspect the deployment history, restore the known-good revision and verify the original symptom.",
+    "outcome": "Use rollout history and latency evidence to verify a recovery.",
+    "productionNotes": [
+      "Check compatibility with current data and dependent services before a real rollback.",
+      "Watch readiness and the original service symptom after restoring a revision."
+    ],
+    "stages": [
+      {
+        "objective": "Identify and restore the last healthy revision.",
+        "hint": "Compare health notes in the rollout history.",
+        "views": [
+          {
+            "command": "rollout history",
+            "output": "Shopping API deployment\nRevision 17 · api:1.8 · healthy\nRevision 18 · api:1.9 · latency increased\nCurrent: 18"
+          }
+        ],
+        "actions": [
+          {
+            "command": "rollout undo 17",
+            "output": "Simulated rollback started for revision 17. All 3 replicas are ready.",
+            "advance": true
+          },
+          {
+            "command": "rollout undo 18",
+            "output": "Revision 18 is the slow release. No recovery change made.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify the original latency symptom.",
+        "hint": "Ready replicas alone do not establish normal response times.",
+        "views": [
+          {
+            "command": "rollout status",
+            "output": "Revision: 17\nReady replicas: 3/3\nLatency verification: pending"
+          },
+          {
+            "command": "latency baseline",
+            "output": "Normal p95: 300 ms\nRecent p95 after rollback: 310 ms"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify latency",
+            "output": "Verification passed: p95 is back near baseline.",
+            "advance": true
+          },
+          {
+            "command": "verify replicas only",
+            "output": "Readiness is healthy, but the ticket also requires latency verification.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Record the recovery.",
+        "hint": "Include both the revision and the measured result.",
+        "views": [
+          {
+            "command": "recovery summary",
+            "output": "Restored revision: 17\nReady: 3/3\np95: 310 ms\nVerification: passed"
+          }
+        ],
+        "actions": [
+          {
+            "command": "ticket close",
+            "output": "Recovery recorded. Revision 17 is the current healthy release.",
+            "advance": true
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Compare rollout history and select revision 17.",
+      "Restore the known-good revision in the simulated deployment.",
+      "Verify readiness and p95 latency, then record the recovery."
+    ]
+  },
+  {
+    "slug": "mission-004",
+    "id": "MISSION-004",
+    "title": "Investigate a Latency Spike",
+    "tool": "Grafana",
+    "category": "Observability",
+    "level": "Beginner",
+    "duration": "12 min",
+    "brief": "Customers report slow product searches. Use fictional dashboard views to identify the affected service, establish the time range and report observed recovery.",
+    "outcome": "Interpret latency percentiles and distinguish observations from root-cause claims.",
+    "productionNotes": [
+      "Compare each service with its own baseline and inspect the time range.",
+      "Correlate metrics with other evidence before assigning a root cause."
+    ],
+    "stages": [
+      {
+        "objective": "Find the affected service.",
+        "hint": "Compare each p95 with its normal value.",
+        "views": [
+          {
+            "command": "dashboard overview",
+            "output": "Search API p95: 1.8 s · baseline 0.3 s\nCheckout p95: 0.4 s · baseline 0.4 s\nSearch request rate: stable"
+          }
+        ],
+        "actions": [
+          {
+            "command": "focus search",
+            "output": "Search dashboard selected.",
+            "advance": true
+          },
+          {
+            "command": "focus checkout",
+            "output": "Checkout is near baseline. Recheck the overview.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Inspect the incident window.",
+        "hint": "A longer window shows whether the spike persisted.",
+        "views": [
+          {
+            "command": "dashboard range 30m",
+            "output": "12:00–12:05 p95: 0.3 s\n12:05–12:25 p95: 1.8 s\n12:25–12:30 p95: 1.7 s"
+          }
+        ],
+        "actions": [
+          {
+            "command": "record sustained",
+            "output": "Recorded a sustained search latency increase.",
+            "advance": true
+          },
+          {
+            "command": "record isolated",
+            "output": "The elevated values span many minutes.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify recovery and report only observed facts.",
+        "hint": "Do not infer a root cause from latency alone.",
+        "views": [
+          {
+            "command": "dashboard followup",
+            "output": "Search p95: 0.3 s for 10 minutes\nRequest rate: stable\nCheckout p95: 0.4 s"
+          }
+        ],
+        "actions": [
+          {
+            "command": "record recovery",
+            "output": "Recorded search latency recovery and the observed time window.",
+            "advance": true
+          },
+          {
+            "command": "record root cause database",
+            "output": "The chart does not establish a database root cause.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Compare search and checkout latency against their baselines.",
+      "Inspect the 30-minute range to establish the sustained increase.",
+      "Verify the return to baseline and record the observed facts."
+    ]
+  },
+  {
+    "slug": "mission-005",
+    "id": "MISSION-005",
+    "title": "Plan Worker Capacity",
+    "tool": "Terraform",
+    "category": "Infrastructure planning",
+    "level": "Intermediate",
+    "duration": "18 min",
+    "brief": "Order processing needs more workers. Review two fictional infrastructure plans and apply only the plan that preserves the existing queue.",
+    "outcome": "Read infrastructure plan changes and verify the resulting capacity.",
+    "productionNotes": [
+      "Review the complete plan, especially replacements and removals, before approving a real change.",
+      "Apply the reviewed plan and verify actual capacity and dependent services afterward."
+    ],
+    "stages": [
+      {
+        "objective": "Select the plan that preserves the queue.",
+        "hint": "Compare the change summaries and resource details.",
+        "views": [
+          {
+            "command": "plan show A",
+            "output": "Plan A\nWorker pool: 3 → 5\nQueue: replace existing\n1 to add · 1 to change · 1 to destroy"
+          },
+          {
+            "command": "plan show B",
+            "output": "Plan B\nWorker pool: 3 → 5\nQueue: unchanged\n0 to add · 1 to change · 0 to destroy"
+          }
+        ],
+        "actions": [
+          {
+            "command": "plan select B",
+            "output": "Plan B selected for review.",
+            "advance": true
+          },
+          {
+            "command": "plan select A",
+            "output": "Plan A replaces the queue, which is outside the ticket scope.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Apply the reviewed capacity change.",
+        "hint": "Check the selected plan details before applying.",
+        "views": [
+          {
+            "command": "plan details B",
+            "output": "Selected: B\nWorker count: 3 → 5\nQueue: unchanged"
+          }
+        ],
+        "actions": [
+          {
+            "command": "plan apply B",
+            "output": "Simulated apply complete. Worker pool target is 5.",
+            "advance": true
+          },
+          {
+            "command": "plan apply A",
+            "output": "Plan A was not selected or reviewed.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify the worker pool and queue.",
+        "hint": "Record observed capacity, not the plan prediction.",
+        "views": [
+          {
+            "command": "pool status",
+            "output": "Ready workers: 5/5\nQueue: unchanged\nProcessing: healthy"
+          }
+        ],
+        "actions": [
+          {
+            "command": "ticket close",
+            "output": "Capacity verification recorded. Ticket complete.",
+            "advance": true
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Compare both plans and reject the unintended queue replacement.",
+      "Select and apply plan B.",
+      "Verify five ready workers and the unchanged queue."
+    ]
+  },
+  {
+    "slug": "mission-006",
+    "id": "MISSION-006",
+    "title": "Recover a Full Linux Disk",
+    "tool": "Linux",
+    "category": "Host capacity",
+    "level": "Beginner",
+    "duration": "20 min",
+    "brief": "The Shopping API host is nearly out of disk space. Find the filesystem and directory consuming space, recover eligible archived logs and verify free capacity.",
+    "outcome": "Interpret filesystem usage, distinguish retained data from expired logs and verify recovery.",
+    "productionNotes": [
+      "Confirm the affected filesystem and growth source before making changes.",
+      "Follow the team's retention policy. Archive eligible logs through the approved process and preserve active logs and application data.",
+      "Verify free space and service health, then address recurring growth with rotation and capacity monitoring."
+    ],
+    "stages": [
+      {
+        "objective": "Locate the space usage before choosing a cleanup.",
+        "hint": "Compare filesystem usage, directory totals and retention rules.",
+        "views": [
+          {
+            "command": "df -h",
+            "output": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        80G   79G   1G  99% /"
+          },
+          {
+            "command": "du -h --max-depth=1 /var/log/shop",
+            "output": "18G /var/log/shop/archive\n2G  /var/log/shop/current\n20G /var/log/shop"
+          },
+          {
+            "command": "retention show",
+            "output": "Archived logs: 16G past retention, 2G retained\nActive logs: in use\nApplication data: preserve"
+          }
+        ],
+        "actions": [
+          {
+            "command": "archive expired-logs",
+            "output": "Approved archive process moved 16G of expired logs to the simulated archive destination.",
+            "advance": true
+          },
+          {
+            "command": "purge all-logs",
+            "output": "Rejected. Active and retained logs must be preserved.",
+            "advance": false
+          },
+          {
+            "command": "remove app-data",
+            "output": "Rejected. Application data is outside the recovery scope.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify free space and application health.",
+        "hint": "Check the same filesystem after the archive operation.",
+        "views": [
+          {
+            "command": "df -h",
+            "output": "Filesystem      Size  Used Avail Use% Mounted on\n/dev/sda1        80G   63G  17G  79% /"
+          },
+          {
+            "command": "service status",
+            "output": "Shopping API: healthy\nWrite check: passed"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify disk",
+            "output": "Recovery verified: 17G available and application writes succeed.",
+            "advance": true
+          },
+          {
+            "command": "ticket close",
+            "output": "Record the verification before closing the ticket.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Prevent another full-disk incident.",
+        "hint": "Review the rotation schedule and capacity policy.",
+        "views": [
+          {
+            "command": "rotation status",
+            "output": "Log rotation: missing schedule\nRetention: 7 days\nCapacity alert: 85% usage"
+          }
+        ],
+        "actions": [
+          {
+            "command": "rotation schedule daily",
+            "output": "Daily rotation scheduled under the 7-day retention policy. Incident resolved.",
+            "advance": true
+          },
+          {
+            "command": "retention disable",
+            "output": "Disabling retention would increase disk growth.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Use df -h to identify the nearly full filesystem and du to locate the large log archive.",
+      "Review retention eligibility and archive only expired logs using the approved process.",
+      "Verify free space and application writes, then restore the rotation schedule.",
+      "Record the cause, recovered capacity and prevention follow-up."
+    ]
+  },
+  {
+    "slug": "mission-007",
+    "id": "MISSION-007",
+    "title": "Resolve High Linux CPU Usage",
+    "tool": "Linux",
+    "category": "Performance recovery",
+    "level": "Intermediate",
+    "duration": "20 min",
+    "brief": "The Shopping API host is CPU-bound after a catalog batch starts. Identify the workload, reduce its impact and verify that customer traffic recovers.",
+    "outcome": "Read CPU process evidence and reduce batch contention without stopping the customer-facing service.",
+    "productionNotes": [
+      "Check CPU utilization over time and compare processes with recent workload changes.",
+      "Prefer a reversible workload adjustment when appropriate. Confirm business impact before interrupting work.",
+      "Verify CPU and request latency after the change, then set a sustainable batch limit."
+    ],
+    "stages": [
+      {
+        "objective": "Identify the workload consuming CPU.",
+        "hint": "Compare process usage with the batch job status.",
+        "views": [
+          {
+            "command": "top",
+            "output": "CPU: 96% busy\nPID 4210 catalog-worker  760% CPU\nPID 3102 shopping-api     85% CPU"
+          },
+          {
+            "command": "ps -eo pid,comm,pcpu --sort=-pcpu",
+            "output": "4210 catalog-worker 760.0\n3102 shopping-api   85.0\nOther processes    11.0"
+          },
+          {
+            "command": "jobs status",
+            "output": "catalog-reindex: running\nConcurrency: 12\nCustomer API latency: elevated"
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs pause catalog-reindex",
+            "output": "Batch paused for review. Customer-facing API remains running.",
+            "advance": true
+          },
+          {
+            "command": "process stop shopping-api",
+            "output": "Rejected. The customer-facing service is not the identified batch workload.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify that the host recovered.",
+        "hint": "Check CPU and customer request latency together.",
+        "views": [
+          {
+            "command": "top",
+            "output": "CPU: 28% busy\ncatalog-worker: paused\nshopping-api: 24% CPU"
+          },
+          {
+            "command": "latency status",
+            "output": "API p95: 320 ms\nNormal p95: 300 ms"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify cpu",
+            "output": "Recovery verified. CPU and API latency are near baseline.",
+            "advance": true
+          }
+        ]
+      },
+      {
+        "objective": "Set a sustainable batch limit.",
+        "hint": "Review the proposed concurrency before resuming.",
+        "views": [
+          {
+            "command": "jobs settings",
+            "output": "Previous concurrency: 12\nReviewed capacity limit: 2\nBatch state: paused"
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs set concurrency 2",
+            "output": "Batch concurrency set to 2. Ready to resume.",
+            "advance": true
+          },
+          {
+            "command": "jobs set concurrency 12",
+            "output": "The previous limit caused contention. Use the reviewed capacity limit.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Resume and verify the batch.",
+        "hint": "Confirm the batch and API can run together.",
+        "views": [
+          {
+            "command": "jobs status",
+            "output": "catalog-reindex: paused\nConcurrency: 2"
+          },
+          {
+            "command": "capacity status",
+            "output": "CPU headroom: available\nAPI latency: normal"
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs resume catalog-reindex",
+            "output": "Batch resumed at concurrency 2. CPU and API latency remain normal. Ticket complete.",
+            "advance": true
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Use top and ps to identify the catalog worker as the dominant CPU consumer.",
+      "Confirm the batch workload and pause it through the simulated job controller.",
+      "Verify CPU and API latency recover, then set the reviewed concurrency limit.",
+      "Resume the batch and record the recovery and follow-up."
+    ]
+  },
+  {
+    "slug": "mission-008",
+    "id": "MISSION-008",
+    "title": "Find the Memory Pressure",
+    "tool": "Linux",
+    "category": "Host capacity",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "Shopping API response times rise as a reporting worker consumes host memory.",
+    "outcome": "Distinguish available memory from cached memory and verify a bounded workload.",
+    "productionNotes": [
+      "Use available memory and swap activity together. Linux uses spare RAM for caches.",
+      "Adjust workload concurrency through the job controller and observe API latency."
+    ],
+    "stages": [
+      {
+        "objective": "Check memory and identify the largest process.",
+        "hint": "Compare available RAM with process resident size.",
+        "views": [
+          {
+            "command": "free -h",
+            "output": "               total used free available\nMem:            16G  15G  0.5G  0.7G\nSwap:            4G  2G   2G"
+          },
+          {
+            "command": "ps -eo pid,comm,rss --sort=-rss",
+            "output": "PID  COMMAND         RSS\n820  report-worker   11G\n410  shopping-api     2G"
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs pause reporting",
+            "output": "Reporting paused through the simulated controller.",
+            "advance": true
+          },
+          {
+            "command": "restart shopping-api",
+            "output": "The API is not the main memory consumer.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify memory recovery.",
+        "hint": "Check available memory and API response time.",
+        "views": [
+          {
+            "command": "free -h",
+            "output": "Mem: 16G total, 5G available\nSwap activity: low"
+          },
+          {
+            "command": "latency status",
+            "output": "API p95: 280ms (baseline 270ms)"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify memory",
+            "output": "Memory and latency have recovered.",
+            "advance": true
+          },
+          {
+            "command": "resume reporting",
+            "output": "Wait until the job has a reviewed memory limit.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Resume with a bounded workload.",
+        "hint": "Use the reviewed worker limit.",
+        "views": [
+          {
+            "command": "jobs settings",
+            "output": "Reporting paused. Previous workers: 10. Reviewed limit: 2."
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs set reporting workers 2",
+            "output": "Reporting resumed with two workers and stable memory.",
+            "advance": true
+          },
+          {
+            "command": "jobs set reporting workers 10",
+            "output": "The previous concurrency could recreate pressure.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Check free -h and ps to distinguish pressure from normal caching.",
+      "Pause the reporting workload using the simulated job controller.",
+      "Verify memory and latency, then resume at the reviewed worker limit."
+    ]
+  },
+  {
+    "slug": "mission-009",
+    "id": "MISSION-009",
+    "title": "Diagnose Slow Disk I/O",
+    "tool": "Linux",
+    "category": "Host performance",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "Checkout requests are slow even though CPU usage is low. Investigate storage latency during an export.",
+    "outcome": "Use I/O wait and device latency to identify a competing workload.",
+    "productionNotes": [
+      "I/O wait alone does not identify the cause. Compare device latency with workload timing.",
+      "Move heavy exports to a quieter window or limit their throughput, then verify customer latency."
+    ],
+    "stages": [
+      {
+        "objective": "Inspect storage activity.",
+        "hint": "Compare CPU activity and disk latency.",
+        "views": [
+          {
+            "command": "vmstat 1",
+            "output": "r  b  us sy id wa\n2  8   6  3 49 42"
+          },
+          {
+            "command": "iostat -xz 1",
+            "output": "Device  r_await w_await %util\nsda       85ms   120ms   98%"
+          },
+          {
+            "command": "jobs status",
+            "output": "daily-export: running on shared disk"
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs pause daily-export",
+            "output": "Export paused; customer service stays running.",
+            "advance": true
+          },
+          {
+            "command": "restart shopping-api",
+            "output": "Restarting the API does not address shared disk contention.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Confirm disk latency returned to normal.",
+        "hint": "Compare device and application metrics.",
+        "views": [
+          {
+            "command": "iostat -xz 1",
+            "output": "Device  r_await w_await %util\nsda        3ms     4ms   24%"
+          },
+          {
+            "command": "latency status",
+            "output": "Checkout p95: 310ms; baseline 300ms"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify storage",
+            "output": "Storage recovery verified.",
+            "advance": true
+          },
+          {
+            "command": "resume export",
+            "output": "Review the export throughput limit before resuming.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Schedule a bounded export.",
+        "hint": "Choose the reviewed throughput limit.",
+        "views": [
+          {
+            "command": "jobs settings",
+            "output": "Export paused. Reviewed throughput: 20 MB/s."
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs set export limit 20",
+            "output": "Export resumed at 20 MB/s. Latency remains normal.",
+            "advance": true
+          },
+          {
+            "command": "jobs set export unlimited",
+            "output": "Unlimited throughput could saturate the disk again.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Compare vmstat and iostat with application latency and job timing.",
+      "Pause the competing export through the simulated controller.",
+      "Verify device latency and checkout health, then resume with a reviewed limit."
+    ]
+  },
+  {
+    "slug": "mission-010",
+    "id": "MISSION-010",
+    "title": "Restore a Stopped API Service",
+    "tool": "Linux",
+    "category": "Service operations",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "The Shopping API service stopped after a configuration rollout. Identify the invalid port setting and restore service.",
+    "outcome": "Read service status and journal output, apply a reviewed setting and verify health.",
+    "productionNotes": [
+      "Read the service journal before restarting repeatedly.",
+      "Validate configuration in a staging environment and check health after applying it."
+    ],
+    "stages": [
+      {
+        "objective": "Find the startup failure.",
+        "hint": "The service journal contains the reason for the exit.",
+        "views": [
+          {
+            "command": "systemctl status shopping-api",
+            "output": "shopping-api: failed\nExit status: 1"
+          },
+          {
+            "command": "journalctl -u shopping-api -n 30",
+            "output": "Startup failed: port 8080 already in use\nExpected application port: 8081"
+          }
+        ],
+        "actions": [
+          {
+            "command": "config set port 8081",
+            "output": "Reviewed port set in the simulated configuration.",
+            "advance": true
+          },
+          {
+            "command": "restart without change",
+            "output": "The same invalid port would fail again.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Apply the corrected setting.",
+        "hint": "Check the pending configuration.",
+        "views": [
+          {
+            "command": "config show",
+            "output": "Pending port: 8081\nApplied port: 8080"
+          }
+        ],
+        "actions": [
+          {
+            "command": "service apply",
+            "output": "Service started on port 8081.",
+            "advance": true
+          },
+          {
+            "command": "config set port 8080",
+            "output": "That port is already occupied.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify service health.",
+        "hint": "Confirm both service state and HTTP response.",
+        "views": [
+          {
+            "command": "systemctl status shopping-api",
+            "output": "shopping-api: active (running)"
+          },
+          {
+            "command": "health status",
+            "output": "HTTP 200; checks passed"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify service",
+            "output": "Recovery verified.",
+            "advance": true
+          },
+          {
+            "command": "config set port 8080",
+            "output": "Keep the reviewed setting while verifying.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Read service status and recent journal entries.",
+      "Set the reviewed port, apply the configuration and start the service.",
+      "Verify the service state and HTTP health response."
+    ]
+  },
+  {
+    "slug": "mission-011",
+    "id": "MISSION-011",
+    "title": "Speed Up a Slow Build",
+    "tool": "GitHub Actions",
+    "category": "Build delivery",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "A frontend build takes 18 minutes after dependency caching stopped working.",
+    "outcome": "Compare build timings and restore the cache key based on the lockfile.",
+    "productionNotes": [
+      "Cache dependencies using a key tied to the dependency lockfile and runtime version.",
+      "Measure cache hit rate and total build time after the change."
+    ],
+    "stages": [
+      {
+        "objective": "Locate the build bottleneck.",
+        "hint": "Compare build step timings with cache status.",
+        "views": [
+          {
+            "command": "workflow timing",
+            "output": "Install 14m, test 3m, build 1m"
+          },
+          {
+            "command": "cache status",
+            "output": "Cache miss on every run. Key includes unique run ID."
+          }
+        ],
+        "actions": [
+          {
+            "command": "cache key lockfile",
+            "output": "Cache key now uses runtime version and lockfile hash.",
+            "advance": true
+          },
+          {
+            "command": "skip tests",
+            "output": "Skipping tests does not fix dependency installation.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify the next build.",
+        "hint": "Inspect the repeated build result.",
+        "views": [
+          {
+            "command": "workflow result",
+            "output": "Install 2m, test 3m, build 1m. All checks passed."
+          },
+          {
+            "command": "cache status",
+            "output": "Cache hit for unchanged lockfile."
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify build",
+            "output": "Build time reduced to 6 minutes with tests intact.",
+            "advance": true
+          },
+          {
+            "command": "cache key fixed",
+            "output": "A fixed key can reuse stale dependencies.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Check the invalidation rule.",
+        "hint": "Confirm dependency changes produce a new key.",
+        "views": [
+          {
+            "command": "cache test",
+            "output": "Lockfile A → key A; lockfile B → key B"
+          }
+        ],
+        "actions": [
+          {
+            "command": "approve cache",
+            "output": "Cache behavior verified.",
+            "advance": true
+          },
+          {
+            "command": "approve fixed key",
+            "output": "The key must change when dependencies change.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Compare step durations and cache hits.",
+      "Use a runtime and lockfile-based key.",
+      "Verify both a repeat build and invalidation when the lockfile changes."
+    ]
+  },
+  {
+    "slug": "mission-012",
+    "id": "MISSION-012",
+    "title": "Resolve Pending Kubernetes Replicas",
+    "tool": "Kubernetes",
+    "category": "Capacity planning",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "A scale-up requested six API replicas, but three remain pending due to resource capacity.",
+    "outcome": "Read scheduling events and choose a reviewed capacity increase.",
+    "productionNotes": [
+      "Compare requested resources with allocatable node capacity.",
+      "Add reviewed capacity and confirm readiness and traffic before closing the ticket."
+    ],
+    "stages": [
+      {
+        "objective": "Identify why replicas are pending.",
+        "hint": "Look at scheduling events and node capacity.",
+        "views": [
+          {
+            "command": "pods status",
+            "output": "3 Ready, 3 Pending"
+          },
+          {
+            "command": "scheduling events",
+            "output": "Insufficient CPU on available nodes"
+          },
+          {
+            "command": "node capacity",
+            "output": "No spare CPU. Approved expansion: one worker node."
+          }
+        ],
+        "actions": [
+          {
+            "command": "capacity add one worker",
+            "output": "One approved worker added.",
+            "advance": true
+          },
+          {
+            "command": "replicas set 12",
+            "output": "More replicas cannot fit on the current nodes.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify scheduling.",
+        "hint": "Check readiness after capacity arrives.",
+        "views": [
+          {
+            "command": "pods status",
+            "output": "6 Ready, 0 Pending"
+          },
+          {
+            "command": "node capacity",
+            "output": "Worker joined; CPU headroom available"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify replicas",
+            "output": "All six replicas ready.",
+            "advance": true
+          },
+          {
+            "command": "capacity add one worker",
+            "output": "Capacity already meets the request.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Confirm customer impact.",
+        "hint": "Check latency and errors.",
+        "views": [
+          {
+            "command": "service metrics",
+            "output": "p95 290ms; error rate 0.2%; within target"
+          }
+        ],
+        "actions": [
+          {
+            "command": "close capacity ticket",
+            "output": "Capacity and service health confirmed.",
+            "advance": true
+          },
+          {
+            "command": "replicas set 0",
+            "output": "Removing replicas would interrupt service.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Inspect pod state and scheduling events.",
+      "Add the approved worker capacity.",
+      "Verify all replicas are ready and service metrics are within target."
+    ]
+  },
+  {
+    "slug": "mission-013",
+    "id": "MISSION-013",
+    "title": "Drain an Order Queue Safely",
+    "tool": "Grafana",
+    "category": "Queue operations",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "Order processing falls behind after a sale. The queue grows while the database has limited headroom.",
+    "outcome": "Compare incoming and processed rates and increase workers within the reviewed limit.",
+    "productionNotes": [
+      "Track queue age as well as depth and processing rate.",
+      "Scale gradually while observing downstream capacity and duplicate processing behavior."
+    ],
+    "stages": [
+      {
+        "objective": "Find the bottleneck.",
+        "hint": "Compare arrival rate, processing rate and database load.",
+        "views": [
+          {
+            "command": "queue dashboard",
+            "output": "Incoming 120/s; processed 80/s; oldest 12m"
+          },
+          {
+            "command": "database dashboard",
+            "output": "Headroom available for 2 additional workers"
+          }
+        ],
+        "actions": [
+          {
+            "command": "workers add 2",
+            "output": "Two workers added within reviewed capacity.",
+            "advance": true
+          },
+          {
+            "command": "workers add 20",
+            "output": "That would exceed reviewed database capacity.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Check the recovery trend.",
+        "hint": "Verify processing now exceeds arrivals.",
+        "views": [
+          {
+            "command": "queue dashboard",
+            "output": "Incoming 120/s; processed 145/s; oldest 8m"
+          },
+          {
+            "command": "database dashboard",
+            "output": "Load within target"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify queue trend",
+            "output": "Queue is draining; continue observing.",
+            "advance": true
+          },
+          {
+            "command": "workers add 20",
+            "output": "The queue is draining within capacity already.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Confirm steady state.",
+        "hint": "Check queue age after the backlog drains.",
+        "views": [
+          {
+            "command": "queue dashboard",
+            "output": "Oldest 4s; depth normal; processed 120/s"
+          }
+        ],
+        "actions": [
+          {
+            "command": "restore worker baseline",
+            "output": "Workers returned to baseline; queue healthy.",
+            "advance": true
+          },
+          {
+            "command": "stop all workers",
+            "output": "Stopping workers would create a new backlog.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Compare arrival and processing rates with downstream headroom.",
+      "Add two workers and monitor queue age.",
+      "Return to baseline after the backlog clears."
+    ]
+  },
+  {
+    "slug": "mission-014",
+    "id": "MISSION-014",
+    "title": "Resolve Database Pool Saturation",
+    "tool": "Grafana",
+    "category": "Application capacity",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "Shopping API requests wait for database connections even though application CPU is moderate.",
+    "outcome": "Identify pool saturation and reduce competing batch load before verifying recovery.",
+    "productionNotes": [
+      "Compare pool wait time, active connections and database capacity.",
+      "Review query duration and workload concurrency before changing pool limits."
+    ],
+    "stages": [
+      {
+        "objective": "Identify the saturated resource.",
+        "hint": "Compare pool waits and database utilization.",
+        "views": [
+          {
+            "command": "pool dashboard",
+            "output": "Active 40/40; wait p95 900ms"
+          },
+          {
+            "command": "database dashboard",
+            "output": "CPU 82%; reporting batch started 10m ago"
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs pause reporting",
+            "output": "Reporting paused; connections can return to the pool.",
+            "advance": true
+          },
+          {
+            "command": "pool set 200",
+            "output": "A larger pool could overload the database.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Verify connection recovery.",
+        "hint": "Check waits and API latency.",
+        "views": [
+          {
+            "command": "pool dashboard",
+            "output": "Active 18/40; wait p95 8ms"
+          },
+          {
+            "command": "latency status",
+            "output": "API p95 270ms; baseline 260ms"
+          }
+        ],
+        "actions": [
+          {
+            "command": "verify pool",
+            "output": "Pool and API health recovered.",
+            "advance": true
+          },
+          {
+            "command": "resume reporting",
+            "output": "Review the reporting concurrency first.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Resume reporting within capacity.",
+        "hint": "Use the reviewed batch limit.",
+        "views": [
+          {
+            "command": "jobs settings",
+            "output": "Reporting paused; reviewed concurrency 2"
+          }
+        ],
+        "actions": [
+          {
+            "command": "jobs set reporting concurrency 2",
+            "output": "Reporting resumed at concurrency 2; metrics stable.",
+            "advance": true
+          },
+          {
+            "command": "jobs set reporting concurrency 12",
+            "output": "The previous setting caused contention.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Inspect connection waits and database load.",
+      "Pause the competing reporting workload.",
+      "Verify recovery and resume with reviewed concurrency."
+    ]
+  },
+  {
+    "slug": "mission-015",
+    "id": "MISSION-015",
+    "title": "Roll Out a Feature Gradually",
+    "tool": "GitHub Actions",
+    "category": "Release strategy",
+    "level": "Beginner",
+    "duration": "15 min",
+    "brief": "A new recommendation feature is ready. Release it to a small cohort before widening exposure.",
+    "outcome": "Use staged rollout metrics to decide when to proceed.",
+    "productionNotes": [
+      "Define rollout gates for error rate and latency before release.",
+      "Keep a rollback plan and compare each cohort against baseline."
+    ],
+    "stages": [
+      {
+        "objective": "Start the reviewed rollout.",
+        "hint": "Check automated test and preview results.",
+        "views": [
+          {
+            "command": "workflow result",
+            "output": "Tests passed; preview healthy"
+          },
+          {
+            "command": "rollout plan",
+            "output": "Approved stages: 5%, 25%, 100%. Gate: error rate below 1%."
+          }
+        ],
+        "actions": [
+          {
+            "command": "rollout set 5",
+            "output": "Feature enabled for 5% of traffic.",
+            "advance": true
+          },
+          {
+            "command": "rollout set 100",
+            "output": "The initial canary must be checked first.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Evaluate the canary.",
+        "hint": "Compare the canary with the baseline.",
+        "views": [
+          {
+            "command": "canary metrics",
+            "output": "5% cohort errors 0.3%; p95 280ms"
+          },
+          {
+            "command": "baseline metrics",
+            "output": "Errors 0.2%; p95 275ms"
+          }
+        ],
+        "actions": [
+          {
+            "command": "rollout set 25",
+            "output": "Feature expanded to 25%.",
+            "advance": true
+          },
+          {
+            "command": "rollout set 100",
+            "output": "The 25% gate remains to be checked.",
+            "advance": false
+          }
+        ]
+      },
+      {
+        "objective": "Evaluate the wider cohort.",
+        "hint": "Check the second gate before full rollout.",
+        "views": [
+          {
+            "command": "canary metrics",
+            "output": "25% cohort errors 0.4%; p95 282ms"
+          },
+          {
+            "command": "rollout gate",
+            "output": "Within error and latency targets"
+          }
+        ],
+        "actions": [
+          {
+            "command": "rollout set 100",
+            "output": "Full rollout complete; monitor the service.",
+            "advance": true
+          },
+          {
+            "command": "rollout set 0",
+            "output": "Metrics are within the reviewed gate; no rollback is needed.",
+            "advance": false
+          }
+        ]
+      }
+    ],
+    "solution": [
+      "Verify tests and preview before starting at 5%.",
+      "Check canary metrics before expanding to 25%.",
+      "Verify the second gate, then complete the rollout and continue monitoring."
+    ]
+  }
+]

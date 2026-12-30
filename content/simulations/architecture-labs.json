@@ -1,0 +1,104 @@
+[
+  {
+    "slug": "rolling-release",
+    "title": "Manage a rolling release",
+    "outcome": "A small rollout and health checks kept the healthy version serving traffic.",
+    "stages": [
+      {
+        "name": "Prepare",
+        "evidence": "Six replicas serve version 1. Version 2 has passed staging checks. The service needs at least five ready replicas.",
+        "nodes": [{"label":"Version 1","detail":"6 ready","tone":"healthy"},{"label":"Version 2","detail":"0 ready","tone":"idle"},{"label":"Traffic","detail":"All on version 1","tone":"healthy"}],
+        "choices": [
+          {"label":"Start one new replica","advance":true,"feedback":"The new replica starts alongside the existing pool."},
+          {"label":"Stop all old replicas","advance":false,"feedback":"That would remove the serving capacity. Start a new replica first."}
+        ]
+      },
+      {
+        "name": "Check readiness",
+        "evidence": "The new replica is starting. Its readiness check has not passed yet.",
+        "nodes": [{"label":"Version 1","detail":"6 ready","tone":"healthy"},{"label":"Version 2","detail":"1 starting","tone":"warning"},{"label":"Traffic","detail":"Version 1 only","tone":"healthy"}],
+        "choices": [
+          {"label":"Send traffic immediately","advance":false,"feedback":"A starting replica cannot serve requests reliably."},
+          {"label":"Wait for readiness","advance":true,"feedback":"The new replica is ready and can receive a small share of traffic."}
+        ]
+      },
+      {
+        "name": "Observe",
+        "evidence": "Version 2 is ready, but its error rate is above the release threshold. Version 1 remains healthy.",
+        "nodes": [{"label":"Version 1","detail":"6 healthy","tone":"healthy"},{"label":"Version 2","detail":"1 ready · errors high","tone":"warning"},{"label":"Traffic","detail":"Small share on v2","tone":"warning"}],
+        "choices": [
+          {"label":"Pause and roll back version 2","advance":true,"feedback":"Traffic returns to the healthy pool while the team investigates."},
+          {"label":"Replace the remaining replicas","advance":false,"feedback":"The new version is showing errors. Expanding the rollout increases impact."}
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "queue-backlog",
+    "title": "Work through an order backlog",
+    "outcome": "Queue depth and processing rate show whether workers are catching up with incoming orders.",
+    "stages": [
+      {
+        "name": "Inspect demand",
+        "evidence": "Orders arrive at 240 per minute. Workers process 120 per minute. The queue grows by 120 per minute.",
+        "nodes": [{"label":"Order intake","detail":"240/min","tone":"healthy"},{"label":"Queue","detail":"Growing 120/min","tone":"warning"},{"label":"Workers","detail":"120/min","tone":"warning"}],
+        "choices": [
+          {"label":"Inspect worker and downstream capacity","advance":true,"feedback":"The workers have spare downstream capacity for additional processing."},
+          {"label":"Delete the waiting orders","advance":false,"feedback":"Deleting queued orders loses work. Investigate processing capacity first."}
+        ]
+      },
+      {
+        "name": "Increase processing",
+        "evidence": "The queue holds 600 orders. Additional workers can raise processing to 300 orders per minute.",
+        "nodes": [{"label":"Order intake","detail":"240/min","tone":"healthy"},{"label":"Queue","detail":"600 waiting","tone":"warning"},{"label":"Workers","detail":"120/min","tone":"warning"}],
+        "choices": [
+          {"label":"Add workers within capacity","advance":true,"feedback":"Workers now process 300/min, so the backlog drains by 60/min."},
+          {"label":"Ignore the growing queue","advance":false,"feedback":"At the current rate, waiting orders continue to accumulate."}
+        ]
+      },
+      {
+        "name": "Verify recovery",
+        "evidence": "After ten minutes at these rates, the queue has drained. Incoming orders continue at 240 per minute.",
+        "nodes": [{"label":"Order intake","detail":"240/min","tone":"healthy"},{"label":"Queue","detail":"0 waiting","tone":"healthy"},{"label":"Workers","detail":"300/min capacity","tone":"healthy"}],
+        "choices": [
+          {"label":"Monitor queue age and adjust capacity","advance":true,"feedback":"The team confirms the backlog is gone and keeps enough capacity for incoming work."},
+          {"label":"Stop every worker","advance":false,"feedback":"New orders still arrive. Keep enough workers running to process them."}
+        ]
+      }
+    ]
+  },
+  {
+    "slug": "zone-failure",
+    "title": "Recover from a zone outage",
+    "outcome": "Health-based routing and spare capacity helped the service continue while a zone recovered.",
+    "stages": [
+      {
+        "name": "Detect",
+        "evidence": "Zone A is healthy. Zone B has failed health checks. Zone C is healthy with spare capacity.",
+        "nodes": [{"label":"Zone A","detail":"Healthy","tone":"healthy"},{"label":"Zone B","detail":"Checks failing","tone":"warning"},{"label":"Zone C","detail":"Healthy · spare capacity","tone":"healthy"}],
+        "choices": [
+          {"label":"Route away from zone B","advance":true,"feedback":"The load balancer removes unhealthy endpoints from routing."},
+          {"label":"Continue routing to zone B","advance":false,"feedback":"Requests sent to unhealthy endpoints may fail."}
+        ]
+      },
+      {
+        "name": "Check capacity",
+        "evidence": "Zones A and C now receive all traffic. Their combined capacity can handle current demand.",
+        "nodes": [{"label":"Zone A","detail":"Serving traffic","tone":"healthy"},{"label":"Zone B","detail":"Out of rotation","tone":"idle"},{"label":"Zone C","detail":"Serving traffic","tone":"healthy"}],
+        "choices": [
+          {"label":"Monitor latency and capacity","advance":true,"feedback":"The remaining zones stay within the capacity target. Zone B can recover separately."},
+          {"label":"Assume recovery is complete","advance":false,"feedback":"Verify that the remaining zones can sustain the load."}
+        ]
+      },
+      {
+        "name": "Restore",
+        "evidence": "Zone B has recovered and its health checks pass consistently.",
+        "nodes": [{"label":"Zone A","detail":"Healthy","tone":"healthy"},{"label":"Zone B","detail":"Checks passing","tone":"healthy"},{"label":"Zone C","detail":"Healthy","tone":"healthy"}],
+        "choices": [
+          {"label":"Gradually return zone B to routing","advance":true,"feedback":"Traffic is balanced across the three healthy zones again."},
+          {"label":"Send all traffic to zone B","advance":false,"feedback":"A sudden shift can overload the recovered zone. Restore traffic gradually."}
+        ]
+      }
+    ]
+  }
+]

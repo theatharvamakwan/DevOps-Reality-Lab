@@ -1,0 +1,21 @@
+.learning-page { padding: 38px 0 55px; }
+.learning-page h1 { margin: 8px 0 12px; }
+.learning-intro { color: #596680; font-size: 17px; line-height: 1.6; max-width: 730px; }
+.learning-path-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
+.learning-path-card { border: 1px solid #dfe3ef; border-radius: 16px; padding: 20px; background: white; }
+.learning-path-card h2 { font-size: 23px; margin: 7px 0; }
+.learning-path-card p, .learning-path-card small { color: #53617a; line-height: 1.5; }
+.learning-path-card .landing-primary { margin-top: 14px; }
+.learning-progress-track { height: 7px; background: #e5e5f4; border-radius: 7px; overflow: hidden; margin-top: 15px; }
+.learning-progress-track span { display: block; height: 100%; background: #6250c5; }
+.learning-path-card ol { list-style: none; padding: 0; margin: 18px 0 0; }
+.learning-path-card li { border-top: 1px solid #e4e7ef; }
+.learning-path-card li a { display: flex; gap: 10px; padding: 12px 0; text-decoration: none; color: #27334c; }
+.learning-path-card li a:hover strong { text-decoration: underline; }
+.learning-path-card li small, .learning-path-card li em { display: block; }
+.learning-path-card li em { font-size: 11px; font-style: normal; color: #6253b7; margin-top: 3px; }
+.learning-status { display: grid; place-items: center; width: 27px; height: 27px; flex-shrink: 0; border-radius: 8px; background: #f0edff; color: #6250c5; }
+.learning-status.complete { background: #e1f6e9; color: #236643; }
+.learning-disclaimer { color: #66738b; font-size: 12px; margin-top: 18px; }
+@media (max-width: 950px) { .learning-path-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 650px) { .learning-path-grid { grid-template-columns: 1fr; } }

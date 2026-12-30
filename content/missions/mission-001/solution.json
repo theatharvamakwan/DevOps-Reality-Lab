@@ -1,0 +1,9 @@
+{
+  "steps": [
+    "Review deployment status and application logs. The deployment succeeded, but the API reports HTTP 503.",
+    "Compare DB_HOST in application.env with the Shopping DB entry in the fictional service inventory.",
+    "Apply DB_HOST=shopping-db.internal in the simulated configuration.",
+    "Run the health check and confirm HTTP 200.",
+    "Submit a report describing the symptoms, hostname mismatch, correction and successful verification."
+  ]
+}

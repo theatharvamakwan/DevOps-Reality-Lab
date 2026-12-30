@@ -1,0 +1,2875 @@
+[
+  {
+    "slug": "cicd-pipeline",
+    "title": "From Commit to Production",
+    "concept": "CI/CD automation",
+    "summary": "Follow a change through automated checks, artifact creation and a reviewed deployment.",
+    "nodes": [
+      {
+        "id": "commit",
+        "label": "Git commit",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "checks",
+        "label": "Build & tests",
+        "x": 215,
+        "y": 85
+      },
+      {
+        "id": "artifact",
+        "label": "Artifact registry",
+        "x": 355,
+        "y": 85
+      },
+      {
+        "id": "deploy",
+        "label": "Deployment",
+        "x": 495,
+        "y": 85
+      },
+      {
+        "id": "observe",
+        "label": "Health checks",
+        "x": 635,
+        "y": 85
+      }
+    ],
+    "steps": [
+      {
+        "title": "Commit a change",
+        "description": "A developer merges a reviewed Shopping API change. The repository triggers the pipeline.",
+        "active": [
+          "commit"
+        ],
+        "metric": "Pipeline triggered",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Checks completed",
+              "value": 0,
+              "max": 3,
+              "unit": " checks",
+              "tone": "idle"
+            }
+          ],
+          "components": [
+            {
+              "id": "commit",
+              "detail": "Commit 184 received",
+              "tone": "healthy"
+            },
+            {
+              "id": "checks",
+              "detail": "Waiting for runner",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [
+            0
+          ],
+          "why": "A repository event starts the pipeline."
+        }
+      },
+      {
+        "title": "A test fails",
+        "description": "The first run fails a checkout test. The pipeline stops before publishing an artifact.",
+        "active": [
+          "checks",
+          "artifact"
+        ],
+        "metric": "Checks passed: 2 checks",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Checks passed",
+              "value": 2,
+              "max": 3,
+              "unit": " checks",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "checks",
+              "detail": "Checkout test failed",
+              "tone": "warning"
+            },
+            {
+              "id": "artifact",
+              "detail": "Promotion blocked",
+              "tone": "offline"
+            }
+          ],
+          "flowing": [
+            0
+          ],
+          "why": "A failed check prevents an unverified build from reaching production."
+        },
+        "example": "npm test\nFAIL checkout total"
+      },
+      {
+        "title": "Run checks",
+        "description": "The runner installs locked dependencies, builds and runs tests. A failed check stops promotion.",
+        "active": [
+          "checks"
+        ],
+        "metric": "Tests passed",
+        "example": "npm ci\nnpm run typecheck\nnpm run lint\nnpm test\nnpm run build",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Checks passed",
+              "value": 3,
+              "max": 3,
+              "unit": " checks",
+              "tone": "healthy"
+            },
+            {
+              "label": "Build time",
+              "value": 6,
+              "max": 20,
+              "unit": " min",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "checks",
+              "detail": "Types, lint and tests passed",
+              "tone": "healthy"
+            },
+            {
+              "id": "artifact",
+              "detail": "Ready to publish",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [
+            0
+          ],
+          "why": "A failed check stops promotion."
+        }
+      },
+      {
+        "title": "Publish an artifact",
+        "description": "The pipeline publishes an immutable, versioned build. The same artifact can move between environments.",
+        "active": [
+          "artifact"
+        ],
+        "metric": "Artifact v1.8 ready",
+        "example": "shopping-api:build-184\nSource revision: commit 184\nPromote the same build to each environment.",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Artifacts published",
+              "value": 1,
+              "max": 1,
+              "unit": " build",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "artifact",
+              "detail": "Build 184 stored",
+              "tone": "healthy"
+            },
+            {
+              "id": "deploy",
+              "detail": "Ready to promote",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [
+            1
+          ],
+          "why": "A versioned artifact gives each environment the same build."
+        }
+      },
+      {
+        "title": "Promote to staging",
+        "description": "After the fix passes, deploy the same build to staging and run a smoke check before production.",
+        "active": [
+          "artifact",
+          "deploy"
+        ],
+        "metric": "Smoke checks: 1 passed",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Smoke checks",
+              "value": 1,
+              "max": 1,
+              "unit": " passed",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "artifact",
+              "detail": "Build 184 selected",
+              "tone": "healthy"
+            },
+            {
+              "id": "deploy",
+              "detail": "Staging verified",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            2
+          ],
+          "why": "Promote the same artifact to avoid rebuilding different code for production."
+        },
+        "example": "Build 184 \u2192 staging\nSmoke check \u2192 HTTP 200"
+      },
+      {
+        "title": "Deploy gradually",
+        "description": "A deployment controller starts the new version and checks readiness before shifting traffic.",
+        "active": [
+          "deploy"
+        ],
+        "metric": "New replicas ready",
+        "example": "Deploy build-184 to a small replica set\nWait for readiness\nShift a small share of traffic",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready replicas",
+              "value": 1,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "busy"
+            },
+            {
+              "label": "Traffic on new version",
+              "value": 5,
+              "max": 100,
+              "unit": "%",
+              "tone": "busy"
+            }
+          ],
+          "components": [
+            {
+              "id": "deploy",
+              "detail": "Canary is ready",
+              "tone": "healthy"
+            },
+            {
+              "id": "observe",
+              "detail": "Watching canary",
+              "tone": "busy"
+            }
+          ],
+          "flowing": [
+            2
+          ],
+          "why": "Readiness keeps starting replicas out of the traffic pool."
+        }
+      },
+      {
+        "title": "Verify and finish",
+        "description": "Observe error rate and latency. If the release breaches its gate, restore the previous version.",
+        "active": [
+          "observe"
+        ],
+        "metric": "Error rate 0.3% \u00b7 within target",
+        "example": "Gate: error rate < 1%\nObserved: 0.3%\nDecision: continue monitoring",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Error rate",
+              "value": 0.3,
+              "max": 2,
+              "unit": "%",
+              "tone": "healthy"
+            },
+            {
+              "label": "Target ceiling",
+              "value": 1,
+              "max": 2,
+              "unit": "%",
+              "tone": "idle"
+            }
+          ],
+          "components": [
+            {
+              "id": "observe",
+              "detail": "Within release gate",
+              "tone": "healthy"
+            },
+            {
+              "id": "deploy",
+              "detail": "Rollout complete",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            3
+          ],
+          "why": "Compare live metrics with the release gate before continuing."
+        }
+      }
+    ],
+    "takeaway": "CI checks each change. CD promotes a verified artifact and observes the result.",
+    "edges": [
+      {
+        "source": "commit",
+        "target": "checks"
+      },
+      {
+        "source": "checks",
+        "target": "artifact"
+      },
+      {
+        "source": "artifact",
+        "target": "deploy"
+      },
+      {
+        "source": "deploy",
+        "target": "observe"
+      }
+    ]
+  },
+  {
+    "slug": "traffic-spike",
+    "title": "Handle a Traffic Spike",
+    "concept": "Load balancing and autoscaling",
+    "summary": "See how a shopping sale changes demand and how healthy replicas absorb traffic.",
+    "nodes": [
+      {
+        "id": "users",
+        "label": "Customers",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "lb",
+        "label": "Load balancer",
+        "x": 240,
+        "y": 85
+      },
+      {
+        "id": "api",
+        "label": "API replicas",
+        "x": 445,
+        "y": 85
+      },
+      {
+        "id": "scale",
+        "label": "Autoscaler",
+        "x": 445,
+        "y": 220
+      },
+      {
+        "id": "metrics",
+        "label": "Metrics",
+        "x": 625,
+        "y": 220
+      }
+    ],
+    "steps": [
+      {
+        "title": "Normal traffic",
+        "description": "Customers send 200 requests per second. The balancer distributes them across three ready API replicas.",
+        "active": [
+          "users",
+          "lb",
+          "api"
+        ],
+        "metric": "200 requests/s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Demand",
+              "value": 200,
+              "max": 1000,
+              "unit": " req/s",
+              "tone": "healthy"
+            },
+            {
+              "label": "Ready capacity",
+              "value": 300,
+              "max": 1000,
+              "unit": " req/s",
+              "tone": "healthy"
+            },
+            {
+              "label": "CPU",
+              "value": 55,
+              "max": 100,
+              "unit": "%",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "users",
+              "detail": "200 requests/s",
+              "tone": "healthy"
+            },
+            {
+              "id": "lb",
+              "detail": "Routes to ready replicas",
+              "tone": "healthy"
+            },
+            {
+              "id": "api",
+              "detail": "3 ready \u00b7 ~67 req/s each",
+              "tone": "healthy"
+            },
+            {
+              "id": "scale",
+              "detail": "3 replicas desired",
+              "tone": "idle"
+            },
+            {
+              "id": "metrics",
+              "detail": "Within target",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            0,
+            1,
+            2
+          ],
+          "why": "Each replica has an illustrative target capacity of 100 requests/s."
+        },
+        "traffic": {
+          "demand": 200,
+          "ready": 3,
+          "starting": 0,
+          "desired": 3
+        }
+      },
+      {
+        "title": "The sale starts",
+        "description": "Demand rises to 700 requests per second. The same three replicas now receive more work than their target capacity.",
+        "active": [
+          "users",
+          "lb",
+          "api"
+        ],
+        "metric": "700 requests/s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Demand",
+              "value": 700,
+              "max": 1000,
+              "unit": " req/s",
+              "tone": "warning"
+            },
+            {
+              "label": "Ready capacity",
+              "value": 300,
+              "max": 1000,
+              "unit": " req/s",
+              "tone": "busy"
+            },
+            {
+              "label": "CPU",
+              "value": 95,
+              "max": 100,
+              "unit": "%",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "users",
+              "detail": "700 requests/s",
+              "tone": "warning"
+            },
+            {
+              "id": "lb",
+              "detail": "Routes to 3 ready replicas",
+              "tone": "busy"
+            },
+            {
+              "id": "api",
+              "detail": "3 ready \u00b7 ~233 req/s each",
+              "tone": "warning"
+            },
+            {
+              "id": "metrics",
+              "detail": "Latency rising",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            0,
+            1,
+            2
+          ],
+          "why": "A load balancer distributes work; it cannot create capacity."
+        },
+        "traffic": {
+          "demand": 700,
+          "ready": 3,
+          "starting": 0,
+          "desired": 3
+        }
+      },
+      {
+        "title": "Detect sustained pressure",
+        "description": "Metrics remain above the scaling target for the configured observation window. The autoscaler requests seven replicas.",
+        "active": [
+          "metrics",
+          "scale"
+        ],
+        "metric": "Desired replicas: 7",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready replicas",
+              "value": 3,
+              "max": 10,
+              "unit": " replicas",
+              "tone": "warning"
+            },
+            {
+              "label": "Desired replicas",
+              "value": 7,
+              "max": 10,
+              "unit": " replicas",
+              "tone": "busy"
+            },
+            {
+              "label": "p95 latency",
+              "value": 1100,
+              "max": 1500,
+              "unit": " ms",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "metrics",
+              "detail": "Sustained pressure",
+              "tone": "warning"
+            },
+            {
+              "id": "scale",
+              "detail": "Requests 7 replicas",
+              "tone": "busy"
+            },
+            {
+              "id": "api",
+              "detail": "3 still ready",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            2,
+            3
+          ],
+          "why": "Scaling uses a target and takes time to detect pressure."
+        },
+        "checkpoint": {
+          "prompt": "The balancer is already spreading traffic. What is missing?",
+          "choices": [
+            {
+              "label": "More ready capacity",
+              "feedback": "The existing replicas are saturated.",
+              "correct": true
+            },
+            {
+              "label": "A second balancer alone",
+              "feedback": "A second balancer alone does not increase API capacity.",
+              "correct": false
+            }
+          ]
+        },
+        "traffic": {
+          "demand": 700,
+          "ready": 3,
+          "starting": 0,
+          "desired": 7
+        }
+      },
+      {
+        "title": "Start new replicas",
+        "description": "Four replicas start. They do not receive requests until their readiness checks pass.",
+        "active": [
+          "scale",
+          "api"
+        ],
+        "metric": "4 starting",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready replicas",
+              "value": 3,
+              "max": 10,
+              "unit": " replicas",
+              "tone": "warning"
+            },
+            {
+              "label": "Starting replicas",
+              "value": 4,
+              "max": 10,
+              "unit": " replicas",
+              "tone": "busy"
+            }
+          ],
+          "components": [
+            {
+              "id": "scale",
+              "detail": "4 new replicas starting",
+              "tone": "busy"
+            },
+            {
+              "id": "api",
+              "detail": "3 ready + 4 starting",
+              "tone": "busy"
+            },
+            {
+              "id": "lb",
+              "detail": "Routes only to ready targets",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            3
+          ],
+          "why": "Starting instances are not usable capacity yet."
+        },
+        "traffic": {
+          "demand": 700,
+          "ready": 3,
+          "starting": 4,
+          "desired": 7
+        }
+      },
+      {
+        "title": "Route to ready replicas",
+        "description": "The four new replicas pass readiness. The balancer distributes the 700 requests across seven ready replicas.",
+        "active": [
+          "lb",
+          "api"
+        ],
+        "metric": "7 ready replicas",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Demand",
+              "value": 700,
+              "max": 1000,
+              "unit": " req/s",
+              "tone": "busy"
+            },
+            {
+              "label": "Ready capacity",
+              "value": 700,
+              "max": 1000,
+              "unit": " req/s",
+              "tone": "healthy"
+            },
+            {
+              "label": "p95 latency",
+              "value": 310,
+              "max": 1500,
+              "unit": " ms",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "lb",
+              "detail": "Routes to 7 ready targets",
+              "tone": "healthy"
+            },
+            {
+              "id": "api",
+              "detail": "7 ready \u00b7 ~100 req/s each",
+              "tone": "healthy"
+            },
+            {
+              "id": "metrics",
+              "detail": "Latency recovering",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1,
+            2
+          ],
+          "why": "Readiness adds usable capacity. At the target there is little spare headroom."
+        },
+        "traffic": {
+          "demand": 700,
+          "ready": 7,
+          "starting": 0,
+          "desired": 7
+        }
+      },
+      {
+        "title": "Watch downstream limits",
+        "description": "The API recovers, but database utilization is approaching its limit. Check the database before adding more workers.",
+        "active": [
+          "metrics",
+          "api"
+        ],
+        "metric": "Database load: 78%",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Database load",
+              "value": 78,
+              "max": 100,
+              "unit": "%",
+              "tone": "busy"
+            },
+            {
+              "label": "Error rate",
+              "value": 0.4,
+              "max": 5,
+              "unit": "%",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "api",
+              "detail": "7 ready",
+              "tone": "healthy"
+            },
+            {
+              "id": "metrics",
+              "detail": "Watching database and API",
+              "tone": "busy"
+            },
+            {
+              "id": "scale",
+              "detail": "Hold current capacity",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [
+            2
+          ],
+          "why": "More API replicas can increase database pressure."
+        },
+        "traffic": {
+          "demand": 700,
+          "ready": 7,
+          "starting": 0,
+          "desired": 7
+        }
+      },
+      {
+        "title": "Scale down gradually",
+        "description": "The sale ends and demand settles at 200 requests/s. After the stabilization window, return to three replicas.",
+        "active": [
+          "metrics",
+          "scale",
+          "api"
+        ],
+        "metric": "200 requests/s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Demand",
+              "value": 200,
+              "max": 1000,
+              "unit": " req/s",
+              "tone": "healthy"
+            },
+            {
+              "label": "Ready replicas",
+              "value": 3,
+              "max": 10,
+              "unit": " replicas",
+              "tone": "healthy"
+            },
+            {
+              "label": "p95 latency",
+              "value": 280,
+              "max": 1500,
+              "unit": " ms",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "scale",
+              "detail": "Returns to 3 replicas",
+              "tone": "healthy"
+            },
+            {
+              "id": "api",
+              "detail": "3 ready",
+              "tone": "healthy"
+            },
+            {
+              "id": "lb",
+              "detail": "Routes to healthy targets",
+              "tone": "healthy"
+            },
+            {
+              "id": "metrics",
+              "detail": "Within target",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1,
+            2,
+            3
+          ],
+          "why": "A stabilization window avoids repeatedly scaling up and down."
+        },
+        "traffic": {
+          "demand": 200,
+          "ready": 3,
+          "starting": 0,
+          "desired": 3
+        }
+      }
+    ],
+    "takeaway": "Scaling takes time. Maintain headroom and protect downstream capacity during bursts.",
+    "edges": [
+      {
+        "source": "users",
+        "target": "lb"
+      },
+      {
+        "source": "lb",
+        "target": "api"
+      },
+      {
+        "source": "api",
+        "target": "metrics"
+      },
+      {
+        "source": "metrics",
+        "target": "scale"
+      },
+      {
+        "source": "scale",
+        "target": "api"
+      }
+    ]
+  },
+  {
+    "slug": "rolling-release",
+    "title": "Release Without Downtime",
+    "concept": "Rolling deployments",
+    "summary": "Explore how old and new replicas share traffic during a controlled rollout.",
+    "nodes": [
+      {
+        "id": "release",
+        "label": "Release controller",
+        "x": 250,
+        "y": 220
+      },
+      {
+        "id": "old",
+        "label": "Old replicas",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "new",
+        "label": "New replicas",
+        "x": 415,
+        "y": 85
+      },
+      {
+        "id": "lb",
+        "label": "Traffic router",
+        "x": 250,
+        "y": 85
+      },
+      {
+        "id": "health",
+        "label": "Health checks",
+        "x": 605,
+        "y": 85
+      }
+    ],
+    "steps": [
+      {
+        "title": "Start with healthy replicas",
+        "description": "All three replicas serve the current version.",
+        "active": [
+          "old",
+          "lb"
+        ],
+        "metric": "3 old ready",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready replicas",
+              "value": 3,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "healthy"
+            },
+            {
+              "label": "New replicas",
+              "value": 0,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "idle"
+            }
+          ],
+          "components": [
+            {
+              "id": "old",
+              "detail": "3 serving v1",
+              "tone": "healthy"
+            },
+            {
+              "id": "lb",
+              "detail": "Routes to v1",
+              "tone": "healthy"
+            },
+            {
+              "id": "new",
+              "detail": "No v2 replicas",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [
+            1
+          ],
+          "why": "Existing replicas keep serving while the release begins."
+        }
+      },
+      {
+        "title": "Start a new replica",
+        "description": "The controller starts one new replica while existing replicas serve traffic.",
+        "active": [
+          "release",
+          "new",
+          "old"
+        ],
+        "metric": "3 old + 1 starting",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Starting replicas",
+              "value": 1,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "busy"
+            },
+            {
+              "label": "Serving replicas",
+              "value": 3,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "release",
+              "detail": "Starts one v2 replica",
+              "tone": "busy"
+            },
+            {
+              "id": "new",
+              "detail": "Starting",
+              "tone": "busy"
+            },
+            {
+              "id": "old",
+              "detail": "Still serving",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            0
+          ],
+          "why": "The rollout allows one extra replica during replacement."
+        }
+      },
+      {
+        "title": "Readiness has not passed",
+        "description": "The new replica is still initializing. The router continues sending requests to the old replicas.",
+        "active": [
+          "new",
+          "old",
+          "lb"
+        ],
+        "metric": "Ready v2: 0 replicas",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready v2",
+              "value": 0,
+              "max": 3,
+              "unit": " replicas",
+              "tone": "warning"
+            },
+            {
+              "label": "Serving v1",
+              "value": 3,
+              "max": 3,
+              "unit": " replicas",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "new",
+              "detail": "Not ready yet",
+              "tone": "warning"
+            },
+            {
+              "id": "old",
+              "detail": "3 serving",
+              "tone": "healthy"
+            },
+            {
+              "id": "lb",
+              "detail": "Excludes starting replica",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1
+          ],
+          "why": "Readiness controls routing during startup."
+        }
+      },
+      {
+        "title": "Check readiness",
+        "description": "The new replica must pass readiness before it receives requests.",
+        "active": [
+          "health",
+          "new"
+        ],
+        "metric": "New replica ready",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready v2 replicas",
+              "value": 1,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "new",
+              "detail": "Readiness passed",
+              "tone": "healthy"
+            },
+            {
+              "id": "health",
+              "detail": "Ready to route",
+              "tone": "healthy"
+            },
+            {
+              "id": "lb",
+              "detail": "Adds v2 target",
+              "tone": "busy"
+            }
+          ],
+          "flowing": [
+            2,
+            3
+          ],
+          "why": "Only ready replicas should receive requests."
+        }
+      },
+      {
+        "title": "Replace in batches",
+        "description": "The router includes the new replica. The controller replaces old replicas within the rollout limits.",
+        "active": [
+          "lb",
+          "old",
+          "new",
+          "release"
+        ],
+        "metric": "3 new ready",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "New ready",
+              "value": 3,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "healthy"
+            },
+            {
+              "label": "Old ready",
+              "value": 0,
+              "max": 4,
+              "unit": " replicas",
+              "tone": "idle"
+            }
+          ],
+          "components": [
+            {
+              "id": "new",
+              "detail": "3 serving v2",
+              "tone": "healthy"
+            },
+            {
+              "id": "old",
+              "detail": "Retired in batches",
+              "tone": "idle"
+            },
+            {
+              "id": "lb",
+              "detail": "Routes to v2",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            2
+          ],
+          "why": "Bounded replacement preserves serving capacity."
+        }
+      },
+      {
+        "title": "Verify the release",
+        "description": "Compare latency and errors with baseline. Pause or roll back if the new version degrades service.",
+        "active": [
+          "health",
+          "new"
+        ],
+        "metric": "Health checks passed",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Error rate",
+              "value": 0.3,
+              "max": 2,
+              "unit": "%",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "health",
+              "detail": "Checks passed",
+              "tone": "healthy"
+            },
+            {
+              "id": "new",
+              "detail": "v2 serving",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            3,
+            4
+          ],
+          "why": "Compare against baseline and pause if health regresses."
+        }
+      }
+    ],
+    "takeaway": "Readiness and rollout limits help keep capacity available during releases.",
+    "edges": [
+      {
+        "source": "release",
+        "target": "new"
+      },
+      {
+        "source": "lb",
+        "target": "old"
+      },
+      {
+        "source": "lb",
+        "target": "new"
+      },
+      {
+        "source": "new",
+        "target": "health"
+      },
+      {
+        "source": "health",
+        "target": "release"
+      }
+    ]
+  },
+  {
+    "slug": "queue-backlog",
+    "title": "Process an Order Surge",
+    "concept": "Asynchronous architecture",
+    "summary": "Explore how a queue separates order intake from slower background processing.",
+    "nodes": [
+      {
+        "id": "api",
+        "label": "Order API",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "queue",
+        "label": "Message queue",
+        "x": 245,
+        "y": 85
+      },
+      {
+        "id": "workers",
+        "label": "Workers",
+        "x": 415,
+        "y": 85
+      },
+      {
+        "id": "db",
+        "label": "Order database",
+        "x": 625,
+        "y": 85
+      },
+      {
+        "id": "metrics",
+        "label": "Queue metrics",
+        "x": 415,
+        "y": 220
+      }
+    ],
+    "steps": [
+      {
+        "title": "Accept an order",
+        "description": "The API records an order and places a work message on the queue.",
+        "active": [
+          "api",
+          "queue"
+        ],
+        "metric": "Incoming 80 orders/s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Incoming",
+              "value": 80,
+              "max": 160,
+              "unit": " /s",
+              "tone": "healthy"
+            },
+            {
+              "label": "Processed",
+              "value": 80,
+              "max": 160,
+              "unit": " /s",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "api",
+              "detail": "Accepting orders",
+              "tone": "healthy"
+            },
+            {
+              "id": "queue",
+              "detail": "Short queue",
+              "tone": "healthy"
+            },
+            {
+              "id": "workers",
+              "detail": "Keeping up",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            0,
+            1,
+            2
+          ],
+          "why": "The queue separates accepting orders from processing them."
+        }
+      },
+      {
+        "title": "A sale creates a backlog",
+        "description": "Arrival rate exceeds processing rate. The oldest message becomes older.",
+        "active": [
+          "queue",
+          "workers",
+          "metrics"
+        ],
+        "metric": "120 in/s \u00b7 80 processed/s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Incoming",
+              "value": 120,
+              "max": 160,
+              "unit": " /s",
+              "tone": "warning"
+            },
+            {
+              "label": "Processed",
+              "value": 80,
+              "max": 160,
+              "unit": " /s",
+              "tone": "busy"
+            },
+            {
+              "label": "Oldest message",
+              "value": 12,
+              "max": 15,
+              "unit": " min",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "queue",
+              "detail": "Backlog growing",
+              "tone": "warning"
+            },
+            {
+              "id": "workers",
+              "detail": "At current capacity",
+              "tone": "busy"
+            },
+            {
+              "id": "metrics",
+              "detail": "Age rising",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            0,
+            1,
+            3
+          ],
+          "why": "A backlog grows when arrivals exceed completions."
+        }
+      },
+      {
+        "title": "Estimate backlog growth",
+        "description": "At 120 arrivals and 80 completions per second, the queue grows by 40 messages per second. Check the age of the oldest order.",
+        "active": [
+          "queue",
+          "metrics"
+        ],
+        "metric": "Incoming: 120 /s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Incoming",
+              "value": 120,
+              "max": 160,
+              "unit": " /s",
+              "tone": "warning"
+            },
+            {
+              "label": "Processed",
+              "value": 80,
+              "max": 160,
+              "unit": " /s",
+              "tone": "busy"
+            },
+            {
+              "label": "Growth",
+              "value": 40,
+              "max": 160,
+              "unit": " /s",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "queue",
+              "detail": "Growing by 40/s",
+              "tone": "warning"
+            },
+            {
+              "id": "metrics",
+              "detail": "Oldest order 12m",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            0,
+            3
+          ],
+          "why": "Rate differences explain why queue depth rises."
+        },
+        "example": "120 in/s - 80 out/s = 40 queued/s"
+      },
+      {
+        "title": "Check downstream headroom",
+        "description": "Inspect database capacity before adding workers. Excess workers can increase contention.",
+        "active": [
+          "db",
+          "metrics"
+        ],
+        "metric": "Database headroom available",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Database load",
+              "value": 55,
+              "max": 100,
+              "unit": "%",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "db",
+              "detail": "Headroom for two workers",
+              "tone": "healthy"
+            },
+            {
+              "id": "metrics",
+              "detail": "Capacity reviewed",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            3
+          ],
+          "why": "Workers also consume downstream capacity."
+        }
+      },
+      {
+        "title": "Increase workers gradually",
+        "description": "Add bounded worker capacity. Consumers should handle repeated messages safely.",
+        "active": [
+          "workers",
+          "queue",
+          "db"
+        ],
+        "metric": "145 processed/s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Incoming",
+              "value": 120,
+              "max": 160,
+              "unit": " /s",
+              "tone": "busy"
+            },
+            {
+              "label": "Processed",
+              "value": 145,
+              "max": 160,
+              "unit": " /s",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "workers",
+              "detail": "Two workers added",
+              "tone": "healthy"
+            },
+            {
+              "id": "queue",
+              "detail": "Backlog draining",
+              "tone": "healthy"
+            },
+            {
+              "id": "db",
+              "detail": "Within capacity",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1,
+            2
+          ],
+          "why": "Processing faster than arrivals reduces the backlog."
+        }
+      },
+      {
+        "title": "Return to baseline",
+        "description": "When queue age returns to normal, reduce extra workers and confirm orders complete.",
+        "active": [
+          "metrics",
+          "workers"
+        ],
+        "metric": "Oldest message 4s",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Oldest message",
+              "value": 4,
+              "max": 60,
+              "unit": " s",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "metrics",
+              "detail": "Queue age normal",
+              "tone": "healthy"
+            },
+            {
+              "id": "workers",
+              "detail": "Back at baseline",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            4
+          ],
+          "why": "Return to baseline after the backlog clears."
+        }
+      }
+    ],
+    "takeaway": "A queue smooths bursts. Monitor message age, processing rate and downstream load.",
+    "edges": [
+      {
+        "source": "api",
+        "target": "queue"
+      },
+      {
+        "source": "queue",
+        "target": "workers"
+      },
+      {
+        "source": "workers",
+        "target": "db"
+      },
+      {
+        "source": "queue",
+        "target": "metrics"
+      },
+      {
+        "source": "metrics",
+        "target": "workers"
+      }
+    ]
+  },
+  {
+    "slug": "zone-failure",
+    "title": "Recover from a Zone Outage",
+    "concept": "Resilient architecture",
+    "summary": "See how health checks and spare capacity help a service continue when one zone fails.",
+    "nodes": [
+      {
+        "id": "users",
+        "label": "Customers",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "lb",
+        "label": "Load balancer",
+        "x": 250,
+        "y": 85
+      },
+      {
+        "id": "a",
+        "label": "Zone A",
+        "x": 455,
+        "y": 55
+      },
+      {
+        "id": "b",
+        "label": "Zone B",
+        "x": 455,
+        "y": 190
+      },
+      {
+        "id": "metrics",
+        "label": "Health monitor",
+        "x": 635,
+        "y": 220
+      }
+    ],
+    "steps": [
+      {
+        "title": "Spread across zones",
+        "description": "Healthy replicas in two zones serve customer traffic.",
+        "active": [
+          "users",
+          "lb",
+          "a",
+          "b"
+        ],
+        "metric": "Both zones healthy",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Healthy zones",
+              "value": 2,
+              "max": 2,
+              "unit": " zones",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "a",
+              "detail": "Serving traffic",
+              "tone": "healthy"
+            },
+            {
+              "id": "b",
+              "detail": "Serving traffic",
+              "tone": "healthy"
+            },
+            {
+              "id": "lb",
+              "detail": "Traffic shared",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            0,
+            1,
+            2
+          ],
+          "why": "Spreading replicas across zones reduces dependence on one zone."
+        }
+      },
+      {
+        "title": "Detect a failure",
+        "description": "Health checks fail in Zone A. Requests may briefly see errors while detection occurs.",
+        "active": [
+          "a",
+          "metrics"
+        ],
+        "metric": "Zone A unhealthy",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Healthy zones",
+              "value": 1,
+              "max": 2,
+              "unit": " zones",
+              "tone": "warning"
+            },
+            {
+              "label": "Error rate",
+              "value": 4,
+              "max": 10,
+              "unit": "%",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "a",
+              "detail": "Health checks failing",
+              "tone": "offline"
+            },
+            {
+              "id": "metrics",
+              "detail": "Failure detected",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            3
+          ],
+          "why": "Detection takes time, so a brief error increase is possible."
+        }
+      },
+      {
+        "title": "Check remaining headroom",
+        "description": "Zone B has enough spare capacity for the expected traffic, but it will run at higher utilization.",
+        "active": [
+          "b",
+          "metrics"
+        ],
+        "metric": "Zone B projected load: 75%",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Zone B projected load",
+              "value": 75,
+              "max": 100,
+              "unit": "%",
+              "tone": "busy"
+            }
+          ],
+          "components": [
+            {
+              "id": "b",
+              "detail": "Healthy with headroom",
+              "tone": "healthy"
+            },
+            {
+              "id": "metrics",
+              "detail": "Capacity checked",
+              "tone": "busy"
+            }
+          ],
+          "flowing": [
+            4
+          ],
+          "why": "Failover only works if healthy targets and dependencies have capacity."
+        }
+      },
+      {
+        "title": "Route around the failure",
+        "description": "The load balancer removes unhealthy targets and sends traffic to Zone B.",
+        "active": [
+          "lb",
+          "b"
+        ],
+        "metric": "Zone B serving traffic",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Zone B load",
+              "value": 75,
+              "max": 100,
+              "unit": "%",
+              "tone": "busy"
+            }
+          ],
+          "components": [
+            {
+              "id": "a",
+              "detail": "Removed from routing",
+              "tone": "offline"
+            },
+            {
+              "id": "b",
+              "detail": "Serving remaining traffic",
+              "tone": "busy"
+            },
+            {
+              "id": "lb",
+              "detail": "Routes to healthy zone",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            2
+          ],
+          "why": "The remaining zone needs enough capacity for the load."
+        }
+      },
+      {
+        "title": "Restore spare capacity",
+        "description": "The controller requests replacement capacity where available. Watch load and database headroom.",
+        "active": [
+          "b",
+          "metrics"
+        ],
+        "metric": "Replacement replicas ready",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready replacements",
+              "value": 3,
+              "max": 3,
+              "unit": " replicas",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "b",
+              "detail": "Replacement capacity ready",
+              "tone": "healthy"
+            },
+            {
+              "id": "metrics",
+              "detail": "Watching load",
+              "tone": "busy"
+            }
+          ],
+          "flowing": [
+            4
+          ],
+          "why": "Replacement capacity restores headroom while the failed zone recovers."
+        }
+      },
+      {
+        "title": "Verify and restore balance",
+        "description": "After Zone A recovers and passes checks, reintroduce it gradually and review the incident.",
+        "active": [
+          "a",
+          "b",
+          "lb",
+          "metrics"
+        ],
+        "metric": "Error rate back to baseline",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Healthy zones",
+              "value": 2,
+              "max": 2,
+              "unit": " zones",
+              "tone": "healthy"
+            },
+            {
+              "label": "Error rate",
+              "value": 0.3,
+              "max": 10,
+              "unit": "%",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "a",
+              "detail": "Healthy and reintroduced",
+              "tone": "healthy"
+            },
+            {
+              "id": "b",
+              "detail": "Traffic balanced",
+              "tone": "healthy"
+            },
+            {
+              "id": "lb",
+              "detail": "Both zones serving",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            0,
+            1,
+            2
+          ],
+          "why": "Reintroduce recovered targets only after health checks pass."
+        }
+      }
+    ],
+    "takeaway": "Multiple zones reduce single-zone impact when dependencies and remaining capacity can also handle the load.",
+    "edges": [
+      {
+        "source": "users",
+        "target": "lb"
+      },
+      {
+        "source": "lb",
+        "target": "a"
+      },
+      {
+        "source": "lb",
+        "target": "b"
+      },
+      {
+        "source": "a",
+        "target": "metrics"
+      },
+      {
+        "source": "b",
+        "target": "metrics"
+      }
+    ]
+  },
+  {
+    "slug": "docker-exit",
+    "title": "Why Did the Container Exit?",
+    "concept": "Docker troubleshooting",
+    "summary": "Follow a Node.js container from startup failure to a verified running application.",
+    "nodes": [
+      {
+        "id": "image",
+        "label": "Image",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "container",
+        "label": "Container",
+        "x": 245,
+        "y": 85
+      },
+      {
+        "id": "process",
+        "label": "Node process",
+        "x": 415,
+        "y": 85
+      },
+      {
+        "id": "health",
+        "label": "App health",
+        "x": 635,
+        "y": 85
+      },
+      {
+        "id": "logs",
+        "label": "Container logs",
+        "x": 415,
+        "y": 220
+      }
+    ],
+    "edges": [
+      {
+        "source": "image",
+        "target": "container"
+      },
+      {
+        "source": "container",
+        "target": "process"
+      },
+      {
+        "source": "process",
+        "target": "health"
+      },
+      {
+        "source": "process",
+        "target": "logs"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Start the container",
+        "description": "The image starts a container in detached mode. Its main shell process tries to launch Node and exits immediately.",
+        "active": [
+          "image",
+          "container"
+        ],
+        "metric": "Exited (127)",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Running",
+              "value": 0,
+              "max": 1,
+              "unit": " containers",
+              "tone": "offline"
+            },
+            {
+              "label": "Exit code",
+              "value": 127,
+              "max": 255,
+              "unit": "",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "image",
+              "detail": "my-node-app image",
+              "tone": "healthy"
+            },
+            {
+              "id": "container",
+              "detail": "Exited (127)",
+              "tone": "offline"
+            },
+            {
+              "id": "process",
+              "detail": "Shell cannot find node",
+              "tone": "offline"
+            },
+            {
+              "id": "health",
+              "detail": "Unavailable",
+              "tone": "offline"
+            }
+          ],
+          "flowing": [
+            0,
+            1
+          ],
+          "why": "A container stops when its main process exits."
+        },
+        "example": "docker run -d -p 3000:3000 my-node-app\ndocker ps -a"
+      },
+      {
+        "title": "Read the logs",
+        "description": "Find the container ID or name from ps. The image name is not automatically the container name. Logs show that node is missing.",
+        "active": [
+          "container",
+          "logs"
+        ],
+        "metric": "Startup error found",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Running",
+              "value": 0,
+              "max": 1,
+              "unit": " containers",
+              "tone": "offline"
+            },
+            {
+              "label": "Log errors",
+              "value": 1,
+              "max": 1,
+              "unit": " startup error",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "container",
+              "detail": "Exited (127)",
+              "tone": "offline"
+            },
+            {
+              "id": "logs",
+              "detail": "node: command not found",
+              "tone": "warning"
+            },
+            {
+              "id": "process",
+              "detail": "Failed to start",
+              "tone": "offline"
+            }
+          ],
+          "flowing": [
+            3
+          ],
+          "why": "Logs give the error; the exit status helps narrow the cause."
+        },
+        "example": "docker logs <container-id>"
+      },
+      {
+        "title": "Rule out a memory kill",
+        "description": "Inspect the container state. In this example the exit code is 127 and OOMKilled is false. The log points to a missing command.",
+        "active": [
+          "container",
+          "logs"
+        ],
+        "metric": "Exit code: 127",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Exit code",
+              "value": 127,
+              "max": 255,
+              "unit": "",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "container",
+              "detail": "OOMKilled: false",
+              "tone": "warning"
+            },
+            {
+              "id": "logs",
+              "detail": "node: command not found",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            3
+          ],
+          "why": "Exit codes are clues. Combine them with logs and container state."
+        },
+        "example": "docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' <container-id>\n127 false"
+      },
+      {
+        "title": "Inspect the startup command",
+        "description": "Inspect the configured command and compare it with the image contents. The shell tries to run Node, but the image lacks the runtime.",
+        "active": [
+          "process",
+          "image"
+        ],
+        "metric": "Runtime missing",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Runtime available",
+              "value": 0,
+              "max": 1,
+              "unit": "",
+              "tone": "offline"
+            }
+          ],
+          "components": [
+            {
+              "id": "image",
+              "detail": "Base image lacks Node",
+              "tone": "warning"
+            },
+            {
+              "id": "process",
+              "detail": "CMD: node app.js",
+              "tone": "warning"
+            },
+            {
+              "id": "logs",
+              "detail": "Command not found",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            1
+          ],
+          "why": "The configured command must exist in the image."
+        },
+        "example": "docker inspect --format '{{json .Config.Cmd}}' <container-id>\n[\"sh\", \"-c\", \"node app.js\"]"
+      },
+      {
+        "title": "Correct and rebuild the image",
+        "description": "Update the Dockerfile to use a Node runtime and copy the application. Rebuild the image before starting a new container.",
+        "active": [
+          "image",
+          "container"
+        ],
+        "metric": "New image built",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Image build",
+              "value": 1,
+              "max": 1,
+              "unit": " complete",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "image",
+              "detail": "Node runtime and app included",
+              "tone": "healthy"
+            },
+            {
+              "id": "container",
+              "detail": "Ready to start",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [
+            0
+          ],
+          "why": "A changed Dockerfile only affects containers created from the rebuilt image."
+        },
+        "example": "FROM node:24\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci --omit=dev\nCOPY . .\nCMD [\"node\", \"app.js\"]\n\ndocker build -t my-node-app ."
+      },
+      {
+        "title": "Verify the new container",
+        "description": "Start the rebuilt image and check that the main process remains running. Confirm the application responds on the published port.",
+        "active": [
+          "container",
+          "process",
+          "health"
+        ],
+        "metric": "HTTP 200",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Running",
+              "value": 1,
+              "max": 1,
+              "unit": " containers",
+              "tone": "healthy"
+            },
+            {
+              "label": "Health checks",
+              "value": 1,
+              "max": 1,
+              "unit": " passed",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "container",
+              "detail": "Running",
+              "tone": "healthy"
+            },
+            {
+              "id": "process",
+              "detail": "Node serving on port 3000",
+              "tone": "healthy"
+            },
+            {
+              "id": "health",
+              "detail": "HTTP 200",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1,
+            2
+          ],
+          "why": "Port publishing works when the app listens on the container interface and expected port."
+        },
+        "example": "docker run -d -p 3000:3000 my-node-app\ndocker ps\ndocker logs <new-container-id>"
+      }
+    ],
+    "takeaway": "Inspect the actual container ID, logs and startup command. Rebuild the image and verify a fresh container."
+  },
+  {
+    "slug": "docker-compose",
+    "title": "Connect Node.js to MySQL",
+    "concept": "Docker Compose",
+    "summary": "See why localhost points to the app container and how Compose service names connect the services.",
+    "nodes": [
+      {
+        "id": "app",
+        "label": "Node app",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "dns",
+        "label": "Service name",
+        "x": 245,
+        "y": 85
+      },
+      {
+        "id": "db",
+        "label": "MySQL",
+        "x": 415,
+        "y": 85
+      },
+      {
+        "id": "data",
+        "label": "DB volume",
+        "x": 605,
+        "y": 85
+      },
+      {
+        "id": "net",
+        "label": "Compose network",
+        "x": 415,
+        "y": 220
+      }
+    ],
+    "edges": [
+      {
+        "source": "app",
+        "target": "dns"
+      },
+      {
+        "source": "dns",
+        "target": "db"
+      },
+      {
+        "source": "db",
+        "target": "data"
+      },
+      {
+        "source": "net",
+        "target": "app"
+      },
+      {
+        "source": "net",
+        "target": "db"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Two isolated containers",
+        "description": "The Node app tries localhost:3306. Inside the app container, localhost refers to that container itself.",
+        "active": [
+          "app",
+          "db"
+        ],
+        "metric": "Connection refused",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "App connections",
+              "value": 0,
+              "max": 1,
+              "unit": " successful",
+              "tone": "offline"
+            }
+          ],
+          "components": [
+            {
+              "id": "app",
+              "detail": "Connecting to localhost:3306",
+              "tone": "warning"
+            },
+            {
+              "id": "db",
+              "detail": "Running in another container",
+              "tone": "healthy"
+            },
+            {
+              "id": "dns",
+              "detail": "No service name used",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [],
+          "why": "Each container has its own network namespace."
+        }
+      },
+      {
+        "title": "Define services in Compose",
+        "description": "Define node-app and mysql-db in a Compose file. Compose creates a project network and provides service-name discovery.",
+        "active": [
+          "app",
+          "net",
+          "db"
+        ],
+        "metric": "2 services",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Services defined",
+              "value": 2,
+              "max": 2,
+              "unit": " services",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "app",
+              "detail": "DB_HOST=mysql-db",
+              "tone": "healthy"
+            },
+            {
+              "id": "net",
+              "detail": "Project network created",
+              "tone": "healthy"
+            },
+            {
+              "id": "db",
+              "detail": "Service name mysql-db",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            3,
+            4
+          ],
+          "why": "The service name resolves on the shared Compose network."
+        },
+        "example": "services:\n  node-app:\n    build: .\n    ports:\n      - \"3000:3000\"\n    environment:\n      DB_HOST: mysql-db\n      DB_PORT: \"3306\"\n      DB_USER: ${DB_USER}\n      DB_PASSWORD: ${DB_PASSWORD}\n      DB_NAME: shop\n    depends_on:\n      - mysql-db\n  mysql-db:\n    image: mysql:8.4\n    environment:\n      MYSQL_DATABASE: shop\n      MYSQL_USER: ${DB_USER}\n      MYSQL_PASSWORD: ${DB_PASSWORD}\n      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}\n    volumes:\n      - db-data:/var/lib/mysql\nvolumes:\n  db-data:"
+      },
+      {
+        "title": "Start the application",
+        "description": "Compose starts the services. The database may still be initializing when the app starts.",
+        "active": [
+          "app",
+          "db"
+        ],
+        "metric": "MySQL starting",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready services",
+              "value": 1,
+              "max": 2,
+              "unit": " services",
+              "tone": "busy"
+            }
+          ],
+          "components": [
+            {
+              "id": "app",
+              "detail": "Retries database connection",
+              "tone": "busy"
+            },
+            {
+              "id": "db",
+              "detail": "Initializing",
+              "tone": "busy"
+            },
+            {
+              "id": "net",
+              "detail": "Services connected",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            3,
+            4
+          ],
+          "why": "Basic depends_on orders startup; it does not guarantee database readiness."
+        },
+        "example": "docker compose up -d\ndocker compose ps\ndocker compose logs node-app"
+      },
+      {
+        "title": "Distinguish name resolution from readiness",
+        "description": "The service name resolves, but MySQL is still initializing. The app waits and retries with a bounded delay.",
+        "active": [
+          "app",
+          "dns",
+          "db"
+        ],
+        "metric": "Ready services: 1 services",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Ready services",
+              "value": 1,
+              "max": 2,
+              "unit": " services",
+              "tone": "busy"
+            }
+          ],
+          "components": [
+            {
+              "id": "app",
+              "detail": "Retrying connection",
+              "tone": "busy"
+            },
+            {
+              "id": "dns",
+              "detail": "mysql-db resolves",
+              "tone": "healthy"
+            },
+            {
+              "id": "db",
+              "detail": "Initializing",
+              "tone": "busy"
+            }
+          ],
+          "flowing": [
+            0,
+            1
+          ],
+          "why": "A resolved name does not prove the database is ready to accept queries."
+        }
+      },
+      {
+        "title": "Check name and readiness",
+        "description": "The app resolves mysql-db and connects once the database is ready. Use application retries or a health-based dependency for startup coordination.",
+        "active": [
+          "app",
+          "dns",
+          "db"
+        ],
+        "metric": "Connection established",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Successful connections",
+              "value": 1,
+              "max": 1,
+              "unit": " connection",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "app",
+              "detail": "Connected to mysql-db:3306",
+              "tone": "healthy"
+            },
+            {
+              "id": "dns",
+              "detail": "Service name resolves",
+              "tone": "healthy"
+            },
+            {
+              "id": "db",
+              "detail": "Ready for queries",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            0,
+            1
+          ],
+          "why": "The database service need not publish its port to the host for app-to-db communication."
+        },
+        "checkpoint": {
+          "prompt": "Which host should the app use?",
+          "choices": [
+            {
+              "label": "mysql-db",
+              "feedback": "Compose resolves the service name on its network.",
+              "correct": true
+            },
+            {
+              "label": "localhost",
+              "feedback": "localhost points back to the Node container.",
+              "correct": false
+            }
+          ]
+        }
+      },
+      {
+        "title": "Verify persistence",
+        "description": "The application reads and writes an order. A named volume stores database data across container replacement.",
+        "active": [
+          "db",
+          "data"
+        ],
+        "metric": "Application healthy",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Health checks",
+              "value": 1,
+              "max": 1,
+              "unit": " passed",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "app",
+              "detail": "HTTP 200",
+              "tone": "healthy"
+            },
+            {
+              "id": "db",
+              "detail": "Query succeeded",
+              "tone": "healthy"
+            },
+            {
+              "id": "data",
+              "detail": "Data volume attached",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            2
+          ],
+          "why": "Keep data persistence separate from container lifetime."
+        },
+        "example": "docker compose ps\ndocker compose logs node-app"
+      }
+    ],
+    "takeaway": "Use service discovery on a shared Compose network and account for database readiness and persistent data."
+  },
+  {
+    "slug": "docker-build-cache",
+    "title": "Speed Up a Docker Build",
+    "concept": "Docker and CI/CD",
+    "summary": "Compare a slow Python image build with a cache-friendly Dockerfile in a Jenkins pipeline.",
+    "nodes": [
+      {
+        "id": "source",
+        "label": "Source files",
+        "x": 75,
+        "y": 85
+      },
+      {
+        "id": "deps",
+        "label": "Install deps",
+        "x": 245,
+        "y": 85
+      },
+      {
+        "id": "copy",
+        "label": "Copy app",
+        "x": 415,
+        "y": 85
+      },
+      {
+        "id": "image",
+        "label": "Image",
+        "x": 635,
+        "y": 85
+      },
+      {
+        "id": "jenkins",
+        "label": "Jenkins job",
+        "x": 415,
+        "y": 220
+      }
+    ],
+    "edges": [
+      {
+        "source": "source",
+        "target": "deps"
+      },
+      {
+        "source": "deps",
+        "target": "copy"
+      },
+      {
+        "source": "copy",
+        "target": "image"
+      },
+      {
+        "source": "image",
+        "target": "jenkins"
+      }
+    ],
+    "steps": [
+      {
+        "title": "Measure the slow build",
+        "description": "The build takes eight minutes. Dependency installation runs on every source edit.",
+        "active": [
+          "deps",
+          "jenkins"
+        ],
+        "metric": "8 min build",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Build time",
+              "value": 8,
+              "max": 10,
+              "unit": " min",
+              "tone": "warning"
+            },
+            {
+              "label": "Dependency install",
+              "value": 6,
+              "max": 10,
+              "unit": " min",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "deps",
+              "detail": "Reinstalled every build",
+              "tone": "warning"
+            },
+            {
+              "id": "jenkins",
+              "detail": "8 minute stage",
+              "tone": "warning"
+            },
+            {
+              "id": "source",
+              "detail": "Source changed",
+              "tone": "busy"
+            }
+          ],
+          "flowing": [
+            0,
+            1,
+            3
+          ],
+          "why": "A changed layer invalidates later layers in the build."
+        }
+      },
+      {
+        "title": "Inspect layer order",
+        "description": "The Dockerfile copies the entire source tree before installing dependencies. Even a Python code edit changes that copy layer.",
+        "active": [
+          "source",
+          "deps"
+        ],
+        "metric": "Cache miss",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Cached install layers",
+              "value": 0,
+              "max": 1,
+              "unit": " layers",
+              "tone": "warning"
+            }
+          ],
+          "components": [
+            {
+              "id": "source",
+              "detail": "COPY . . changes",
+              "tone": "warning"
+            },
+            {
+              "id": "deps",
+              "detail": "pip install reruns",
+              "tone": "warning"
+            }
+          ],
+          "flowing": [
+            0
+          ],
+          "why": "Separate dependency manifests from frequently changing application files."
+        },
+        "example": "COPY . .\nRUN pip install -r requirements.txt"
+      },
+      {
+        "title": "Reorder the Dockerfile",
+        "description": "Copy requirements first, install dependencies, then copy the app. Exclude local environments and caches from the build context.",
+        "active": [
+          "deps",
+          "copy"
+        ],
+        "metric": "Cache-friendly layers",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Reusable install layers",
+              "value": 1,
+              "max": 1,
+              "unit": " layer",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "deps",
+              "detail": "Requirements copied first",
+              "tone": "healthy"
+            },
+            {
+              "id": "copy",
+              "detail": "App copied after install",
+              "tone": "healthy"
+            },
+            {
+              "id": "image",
+              "detail": "Ready to build",
+              "tone": "idle"
+            }
+          ],
+          "flowing": [
+            1,
+            2
+          ],
+          "why": "The dependency layer can be reused when requirements stay unchanged."
+        },
+        "example": "FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nCMD [\"python\", \"app.py\"]\n\n# .dockerignore\n.venv\n__pycache__\n.git"
+      },
+      {
+        "title": "Check the CI cache",
+        "description": "The Jenkins worker must retain or import the previous build cache. Compare plain build output to see which steps were reused.",
+        "active": [
+          "deps",
+          "jenkins"
+        ],
+        "metric": "Install cache hits: 1 layer",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Install cache hits",
+              "value": 1,
+              "max": 1,
+              "unit": " layer",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "deps",
+              "detail": "Install layer reused",
+              "tone": "healthy"
+            },
+            {
+              "id": "jenkins",
+              "detail": "Cache available",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1,
+            3
+          ],
+          "why": "Layer ordering helps only when the build runner can access the cache."
+        },
+        "example": "docker build --progress=plain -t python-app .\n# Look for CACHED on the dependency step"
+      },
+      {
+        "title": "Run a source-only change",
+        "description": "Jenkins builds after a Python file changes. The dependency layer is reused, and only the app layer is rebuilt.",
+        "active": [
+          "source",
+          "deps",
+          "copy",
+          "jenkins"
+        ],
+        "metric": "2 min build",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Build time",
+              "value": 2,
+              "max": 10,
+              "unit": " min",
+              "tone": "healthy"
+            },
+            {
+              "label": "Previous build",
+              "value": 8,
+              "max": 10,
+              "unit": " min",
+              "tone": "warning"
+            },
+            {
+              "label": "Cache hits",
+              "value": 1,
+              "max": 1,
+              "unit": " install layer",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "source",
+              "detail": "Python file changed",
+              "tone": "busy"
+            },
+            {
+              "id": "deps",
+              "detail": "Cache hit",
+              "tone": "healthy"
+            },
+            {
+              "id": "copy",
+              "detail": "App layer rebuilt",
+              "tone": "busy"
+            },
+            {
+              "id": "jenkins",
+              "detail": "2 minute stage",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1,
+            2,
+            3
+          ],
+          "why": "Layer reuse improves repeated builds when the cache is available to the runner."
+        }
+      },
+      {
+        "title": "Check dependency changes",
+        "description": "A requirements change must invalidate the install layer. Verify the image tests still pass and compare timings in Jenkins.",
+        "active": [
+          "deps",
+          "image",
+          "jenkins"
+        ],
+        "metric": "Tests passed",
+        "snapshot": {
+          "metrics": [
+            {
+              "label": "Build time",
+              "value": 8,
+              "max": 10,
+              "unit": " min",
+              "tone": "busy"
+            },
+            {
+              "label": "Tests passed",
+              "value": 1,
+              "max": 1,
+              "unit": " suite",
+              "tone": "healthy"
+            }
+          ],
+          "components": [
+            {
+              "id": "deps",
+              "detail": "Cache miss after manifest change",
+              "tone": "busy"
+            },
+            {
+              "id": "image",
+              "detail": "New dependencies installed",
+              "tone": "healthy"
+            },
+            {
+              "id": "jenkins",
+              "detail": "Tests passed",
+              "tone": "healthy"
+            }
+          ],
+          "flowing": [
+            1,
+            2,
+            3
+          ],
+          "why": "A cache miss is expected when dependencies change."
+        },
+        "checkpoint": {
+          "prompt": "What should happen when requirements change?",
+          "choices": [
+            {
+              "label": "Reinstall dependencies and test",
+              "feedback": "The new manifest must be reflected in the image.",
+              "correct": true
+            },
+            {
+              "label": "Reuse the old install unchanged",
+              "feedback": "Reusing stale dependencies would ignore the manifest change.",
+              "correct": false
+            }
+          ]
+        }
+      }
+    ],
+    "takeaway": "Measure build stages, order layers by change frequency and verify both cache hits and invalidation."
+  }
+]

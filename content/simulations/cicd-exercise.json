@@ -1,0 +1,45 @@
+{
+  "title": "Run a release pipeline",
+  "stages": [
+    {
+      "name": "Build",
+      "evidence": "Commit a17 changes the Shopping API. The build runner has the source and dependency lockfile.",
+      "choices": [
+        { "label": "Build the application", "advance": true, "feedback": "The runner produces a build from commit a17. Next, test that build." },
+        { "label": "Deploy the source immediately", "advance": false, "feedback": "The release has no tested build yet. Create the application build first." }
+      ]
+    },
+    {
+      "name": "Test",
+      "evidence": "The checkout integration test fails on a17. Production is still serving the previous version.",
+      "choices": [
+        { "label": "Promote the failing build", "advance": false, "feedback": "The failed test indicates a possible checkout regression. Keep the current production release running." },
+        { "label": "Fix the change and rerun checks", "advance": true, "feedback": "Commit a18 passes the build and integration tests. The pipeline can now package this version." }
+      ]
+    },
+    {
+      "name": "Package",
+      "evidence": "All checks passed for a18. The deployment needs a consistent application image.",
+      "choices": [
+        { "label": "Publish a versioned image", "advance": true, "feedback": "The registry now holds the image identified by a18. The deployment can use that same image." },
+        { "label": "Rebuild separately on each host", "advance": false, "feedback": "Separate builds can differ. Publish one versioned artifact for the deployment." }
+      ]
+    },
+    {
+      "name": "Roll out",
+      "evidence": "The versioned image is ready. The existing version is healthy and can continue serving traffic.",
+      "choices": [
+        { "label": "Replace every replica at once", "advance": false, "feedback": "Replacing all replicas at once increases the impact of a bad release. Start with a small rollout." },
+        { "label": "Deploy to a small canary", "advance": true, "feedback": "A small share of traffic reaches the new version. Compare its health with the existing version." }
+      ]
+    },
+    {
+      "name": "Verify",
+      "evidence": "Canary checkout errors rise while the previous version remains healthy. The rollout is paused.",
+      "choices": [
+        { "label": "Roll back the canary", "advance": true, "feedback": "Traffic returns to the healthy version. Record the failed canary and investigate before another release." },
+        { "label": "Promote the canary to all replicas", "advance": false, "feedback": "The canary shows a regression. Stop the rollout and restore the healthy version." }
+      ]
+    }
+  ]
+}

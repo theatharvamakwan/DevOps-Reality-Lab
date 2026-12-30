@@ -1,0 +1,11 @@
+{
+  "missionId": "MISSION-001",
+  "scenarioVersion": "1.0.0",
+  "hints": {
+    "investigate": "Compare the application configuration with the service inventory. The logs can help explain the difference.",
+    "revise": "The applied setting still does not match the fictional database inventory. Review the hostname in both views.",
+    "verify": "The configuration has changed. Run a health check to verify the current revision.",
+    "report": "The service has a successful check. Summarize the symptoms, cause, change and verification in your report.",
+    "complete": "Your report is submitted. Review the completed attempt or start a new one to practice again."
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "id": "MISSION-001",
+  "version": "1.0.0",
+  "title": "The Deployment That Broke Production",
+  "ticket": "The Shopping API is returning HTTP 503 after a successful deployment. Restore service and document the incident.",
+  "service": "Shopping API",
+  "deployment": "succeeded",
+  "initialHostname": "shopping-db-old.internal",
+  "expectedHostname": "shopping-db.internal",
+  "logs": [
+    "deployment: release shopping-api-42 completed",
+    "shopping-api: database connection failed for shopping-db-old.internal",
+    "shopping-api: readiness check returned 503"
+  ],
+  "inventory": [
+    { "service": "Shopping API", "role": "application" },
+    { "service": "Shopping DB", "role": "database", "hostname": "shopping-db.internal" }
+  ]
+}
